@@ -569,7 +569,8 @@ async function load(preserveSelection=false,target=null){
       const fixed=Object.keys(dims).filter(k=>k!==axis&&list.every(r=>ShapeAxes.describe(r.c,r.p).d[k]===dims[k])).map(k=>k+'='+dims[k])
       const models=c.links?args.model||c.models.join('、'):c.model_name
       const title=c.sheetRow?c.source+' · '+c.shapeText:[models||'未标注模型',...fixed].join(' · ')
-      const about=[c.dtype,Semantics.apiName(c.api),c.phase].filter(Boolean).join(' · ')
+      const subTag=c.links?[c.phase,c.branch].filter(Boolean).join(' · '):(c.phase||c.sub_scenario||'')
+      const about=[c.dtype,Semantics.apiName(c.api),subTag].filter(Boolean).join(' · ')
       const batch=c.rule||Array.from(ids).slice(0,3).join(', ')+(ids.size>3?'…':'')
       groups.push({list,c,title,about,batch,label,idx:groups.length,search:[title,about,...Array.from(ids,id=>'C'+id),...list.map(r=>shapeText(r)+" "+(r.p.ds?.task||""))].join(' ').toLowerCase()})
     }
