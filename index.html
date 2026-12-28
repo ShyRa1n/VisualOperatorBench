@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="heat.css">
-<link rel="stylesheet" href="workbench.css?v=20261227a">
+<link rel="stylesheet" href="workbench.css?v=20261228a">
 <link rel="stylesheet" href="rsi-overlay.css">
 <script>window.VOB_STATIC=true;</script>
 </head>
@@ -133,6 +133,14 @@
  <div class="chartDataBar">
   <strong>当前折线图上板数据</strong>
   <span id="chartDataMeta"></span>
+  <div id="chartPmuTabs" class="chartPmuTabs" role="group" aria-label="PMU 指标分组" hidden>
+   <button type="button" data-pmu="all" aria-pressed="true">全部 PMU</button>
+   <button type="button" data-pmu="pipe" aria-pressed="false">流水线 &amp; 冲突</button>
+   <button type="button" data-pmu="cflt" aria-pressed="false">Bank/资源冲突</button>
+   <button type="button" data-pmu="mem" aria-pressed="false">L2 &amp; 主存带宽</button>
+   <button type="button" data-pmu="l0ub" aria-pressed="false">L0 &amp; UB 带宽</button>
+   <button type="button" data-pmu="arith" aria-pressed="false">算术占比</button>
+  </div>
   <button type="button" class="btn" id="chartDataCopy">复制表格</button>
   <button type="button" class="btn" id="chartDataCsv">导出 CSV</button>
  </div>
@@ -154,7 +162,7 @@
 <script src="chart.js"></script>
 <script src="plot-data.js"></script>
 <script src="data/meta.js"></script>
-<script src="data/curves.js?v=20261227a"></script>
+<script src="data/curves.js?v=20261228a"></script>
 <script src="data/config.js"></script>
 <script src="models.js"></script>
 <script src="cannbench.js"></script>
@@ -173,13 +181,13 @@
 <script src="device-panel.js"></script>
 <script src="a5-models.js"></script>
 <script src="a5-scenes.js"></script>
-<script src="a5.js?v=20261227a"></script>
+<script src="a5.js?v=20261228a"></script>
 <script src="a5-heat.js"></script>
-<script src="shape-catalog.js?v=20261227a"></script>
-<script src="shape-source.js?v=20261227a"></script>
+<script src="shape-catalog.js?v=20261228a"></script>
+<script src="shape-source.js?v=20261228a"></script>
 <script src="rsi-overlay.js"></script>
 <script src="timing-flags.js"></script>
 <script src="timing-review.js"></script>
-<script src="workbench.js?v=20261227b"></script>
+<script src="workbench.js?v=20261228a"></script>
 <script src="heat.js"></script>
 </body></html>

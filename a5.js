@@ -52,7 +52,7 @@ const A5=(()=>{
    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
   }
   if(!online)throw Error('请打开 client 中的离线分享版，或访问工作台服务')
-  const res=await fetch('data/a5/'+encodeURIComponent(key)+'.txt?v=20261227a')
+  const res=await fetch('data/a5/'+encodeURIComponent(key)+'.txt?v=20261228a')
   if(!res.ok)throw Error('读取失败 '+res.status)
   return res.json()
  }
@@ -390,7 +390,7 @@ const A5=(()=>{
    const m=p.pmu,parts=[]
    if(m.mean!=null)parts.push('mean='+m.mean+'μs')
    if(m.p90!=null)parts.push('p90='+m.p90+'μs')
-   for(const [k,lbl] of [['aic_mac','aic_mac_ratio'],['aic_scalar','aic_scalar_ratio'],['aic_mte1','aic_mte1_ratio'],['aic_mte2','aic_mte2_ratio'],['aic_mte3','aic_mte3_ratio'],['aic_fixpipe','aic_fixpipe_ratio'],['aiv_vec','aiv_vec_ratio'],['aiv_mte2','aiv_mte2_ratio'],['aiv_mte3','aiv_mte3_ratio'],['aic_cycles','aic_total_cycles'],['temp','temp_c']]){
+   for(const [k,lbl] of [['aic_mac','aic_mac_ratio'],['aic_scalar','aic_scalar_ratio'],['aic_mte1','aic_mte1_ratio'],['aic_mte2','aic_mte2_ratio'],['aic_mte3','aic_mte3_ratio'],['aic_fixpipe','aic_fixpipe_ratio'],['aiv_vec','aiv_vec_ratio'],['aiv_mte2','aiv_mte2_ratio'],['aiv_mte3','aiv_mte3_ratio'],['bank_cflt','aiv_vec_bank_cflt_ratio'],['resc_cflt','aiv_vec_resc_cflt_ratio'],['aic_l2_r_pct','aic_l2_read_hit%'],['aiv_l2_r_pct','aiv_l2_read_hit%'],['aic_hbm_r','aic_hbm_read_bw'],['aiv_hbm_r','aiv_hbm_read_bw'],['cube_u','cube_util%'],['aic_cycles','aic_total_cycles'],['temp','temp_c']]){
     if(m[k]!=null)parts.push(lbl+'='+m[k])
    }
    if(parts.length)text.push('PMU '+parts.join(' · '))

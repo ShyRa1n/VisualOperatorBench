@@ -744,21 +744,57 @@ function hover(e,item){
  t.style.top=Math.max(8,Math.min(innerHeight-t.offsetHeight-10,e.clientY+16))+'px'
 }
 const PMU_COLS=[
- ['mean','mean µs',v=>fmtNum(v)],
- ['p90','p90 µs',v=>fmtNum(v)],
- ['aic_mac','aic_mac_ratio',v=>String(v)],
- ['aic_vec','aic_vec_ratio',v=>String(v)],
- ['aic_scalar','aic_scalar_ratio',v=>String(v)],
- ['aic_mte1','aic_mte1_ratio',v=>String(v)],
- ['aic_mte2','aic_mte2_ratio',v=>String(v)],
- ['aic_mte3','aic_mte3_ratio',v=>String(v)],
- ['aic_fixpipe','aic_fixpipe_ratio',v=>String(v)],
- ['aiv_vec','aiv_vec_ratio',v=>String(v)],
- ['aiv_mte2','aiv_mte2_ratio',v=>String(v)],
- ['aiv_mte3','aiv_mte3_ratio',v=>String(v)],
- ['aic_cycles','aic_total_cycles',v=>Number(v).toLocaleString('en-US')],
- ['temp','temp °C',v=>String(v)],
+ ['mean','mean µs',v=>fmtNum(v),'pipe'],
+ ['p90','p90 µs',v=>fmtNum(v),'pipe'],
+ ['blk','Block Num',v=>String(v),'pipe'],
+ ['mblk','Mix Block',v=>String(v),'pipe'],
+ ['cube_u','cube_util %',v=>fmtNum(v)+'%','pipe'],
+ ['aic_mac','aic_mac_ratio',v=>String(v),'pipe'],
+ ['aic_vec','aic_vec_ratio',v=>String(v),'pipe'],
+ ['aic_scalar','aic_scalar_ratio',v=>String(v),'pipe'],
+ ['aic_mte1','aic_mte1_ratio',v=>String(v),'pipe'],
+ ['aic_mte2','aic_mte2_ratio',v=>String(v),'pipe'],
+ ['aic_mte3','aic_mte3_ratio',v=>String(v),'pipe'],
+ ['aic_fixpipe','aic_fixpipe_ratio',v=>String(v),'pipe'],
+ ['aiv_vec','aiv_vec_ratio',v=>String(v),'pipe'],
+ ['aiv_scalar','aiv_scalar_ratio',v=>String(v),'pipe'],
+ ['aiv_mte2','aiv_mte2_ratio',v=>String(v),'pipe'],
+ ['aiv_mte3','aiv_mte3_ratio',v=>String(v),'pipe'],
+ ['bank_cflt','aiv_vec_bank_cflt_ratio',v=>String(v),'cflt'],
+ ['resc_cflt','aiv_vec_resc_cflt_ratio',v=>String(v),'cflt'],
+ ['aic_ic_miss','aic_icache_miss',v=>String(v),'cflt'],
+ ['aiv_ic_miss','aiv_icache_miss',v=>String(v),'cflt'],
+ ['aic_l2_r_pct','aic_l2_read_hit %',v=>fmtNum(v)+'%','mem'],
+ ['aic_l2_w_pct','aic_l2_write_hit %',v=>fmtNum(v)+'%','mem'],
+ ['aiv_l2_r_pct','aiv_l2_read_hit %',v=>fmtNum(v)+'%','mem'],
+ ['aiv_l2_w_pct','aiv_l2_write_hit %',v=>fmtNum(v)+'%','mem'],
+ ['aic_l1_r','aic_l1_read_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['aic_l1_w','aic_l1_write_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['aic_hbm_r','aic_hbm_read_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['aic_hbm_w','aic_hbm_write_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['aiv_ub_r','aiv_ub_read_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['aiv_ub_w','aiv_ub_write_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['aiv_hbm_r','aiv_hbm_read_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['aiv_hbm_w','aiv_hbm_write_bw (GB/s)',v=>fmtNum(v),'mem'],
+ ['l0a_r','aic_l0a_read_bw (GB/s)',v=>fmtNum(v),'l0ub'],
+ ['l0a_w','aic_l0a_write_bw (GB/s)',v=>fmtNum(v),'l0ub'],
+ ['l0b_r','aic_l0b_read_bw (GB/s)',v=>fmtNum(v),'l0ub'],
+ ['l0b_w','aic_l0b_write_bw (GB/s)',v=>fmtNum(v),'l0ub'],
+ ['l0c_r','aic_l0c_read_bw (GB/s)',v=>fmtNum(v),'l0ub'],
+ ['l0c_w','aic_l0c_write_bw (GB/s)',v=>fmtNum(v),'l0ub'],
+ ['ub_vec_r','aiv_ub_vec_read_bw',v=>fmtNum(v),'l0ub'],
+ ['ub_vec_w','aiv_ub_vec_write_bw',v=>fmtNum(v),'l0ub'],
+ ['ub_sca_r','aiv_ub_sca_read_bw',v=>fmtNum(v),'l0ub'],
+ ['ub_sca_w','aiv_ub_sca_write_bw',v=>fmtNum(v),'l0ub'],
+ ['fixp2ub','aic_fixp2ub_write_bw',v=>fmtNum(v),'l0ub'],
+ ['mac_fp16','aic_mac_fp16_ratio',v=>String(v),'arith'],
+ ['mac_int8','aic_mac_int8_ratio',v=>String(v),'arith'],
+ ['cube_fops','aic_cube_fops',v=>Number(v).toLocaleString('en-US'),'arith'],
+ ['aic_cycles','aic_total_cycles',v=>Number(v).toLocaleString('en-US'),'pipe'],
+ ['temp','temp °C',v=>String(v),'pipe'],
 ]
+let chartPmuGroup='all'
+let lastShownGroups=[]
 function extractOnboardFields(r){
  const a5=r.p.a5
  const pmu=a5?.pmu||r.p.pmu||null
@@ -776,16 +812,24 @@ function extractOnboardFields(r){
 }
 let chartTableRows=[]
 function renderChartDataTable(shownGroups){
- const wrap=$('chartDataWrap'),table=$('chartDataTable'),meta=$('chartDataMeta')
+ lastShownGroups=shownGroups
+ const wrap=$('chartDataWrap'),table=$('chartDataTable'),meta=$('chartDataMeta'),tabs=$('chartPmuTabs')
  if(!wrap||!table)return
  if(!shownGroups.length){wrap.hidden=true;table.replaceChildren();chartTableRows=[];return}
  const colorByGroup=new Map()
  for(const s of visible)if(!colorByGroup.has(s.g))colorByGroup.set(s.g,s.color)
  const xLabel=shownGroups[0]?.label||'横轴'
- const activePmu=PMU_COLS.filter(([k])=>shownGroups.some(g=>g.list.some(r=>{
+ const availPmu=PMU_COLS.filter(([k])=>shownGroups.some(g=>g.list.some(r=>{
   const pmu=r.p.a5?.pmu||r.p.pmu
   return pmu&&pmu[k]!=null&&pmu[k]!==''
  })))
+ const hasExtra=availPmu.some(([,,,grp])=>grp!=='pipe')
+ if(tabs){
+  tabs.hidden=!hasExtra
+  if(!hasExtra)chartPmuGroup='all'
+  for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.pmu===chartPmuGroup))
+ }
+ const activePmu=chartPmuGroup==='all'?availPmu:availPmu.filter(([,,,grp])=>grp===chartPmuGroup||(chartPmuGroup==='pipe'&&grp==='cflt'))
  const headers=['测试组','模型','精度',xLabel,'Shape','实测 µs','理论 µs','达成率','MFU','MBU',...activePmu.map(([,h])=>h),'权重布局','Kernel','运行阶段']
  const plainRows=[headers]
  const bodyHtml=[]
@@ -819,7 +863,7 @@ function renderChartDataTable(shownGroups){
   }
  }
  chartTableRows=plainRows
- meta.textContent=shownGroups.length+' 组 · '+(plainRows.length-1)+' 个上板实测点'
+ meta.textContent=shownGroups.length+' 组 · '+(plainRows.length-1)+' 个上板实测点'+(availPmu.length?' · '+activePmu.length+'/'+availPmu.length+' 项硬件 PMU':'')
  table.innerHTML='<thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+bodyHtml.join('')+'</tbody>'
  wrap.hidden=false
 }
@@ -898,6 +942,12 @@ function plot(frame=false){
  })
 }
 
+$('chartPmuTabs')?.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-pmu]')
+ if(!b||b.dataset.pmu===chartPmuGroup)return
+ chartPmuGroup=b.dataset.pmu
+ renderChartDataTable(lastShownGroups)
+})
 $('chartDataCopy')?.addEventListener('click',async()=>{
  if(chartTableRows.length<2)return
  const tsv=chartTableRows.map(r=>r.map(v=>String(v??'').replace(/\t|\r|\n/g,' ')).join('\t')).join('\n')
