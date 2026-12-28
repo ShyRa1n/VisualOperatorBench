@@ -29,4 +29,5 @@ th,td{padding:9px;border-bottom:1px solid #edf1f5}th{position:sticky;top:0;backg
 <footer>输入与权重均为 BF16 ND。基线为同卡同输入重测的原生 MatMulV3，候选为自研 Ascend C 内核。工作台原始基线保持不变。设备采用 msprof op 三对样本，接口采用单次调用到同步完成的六对样本，分别取中位数。每点降幅为 1 − 候选 / 原生，各点等权。小幅差异可能受噪声影响。<br>
 冻结条件为 M 1–128、K 32–256 且 16 对齐、N 2048–6144 且 128 对齐。未命中点保留原生，未全量复测。第 7、8 批各有一个点仅满足数值容差。第 10 批同步接口计时包含 Python 和 ctypes，单独用于诊断。未做模型级验收。</footer>
 </main>
-<script src="a5-linear.js"></script></html>
+<script src="data/a5-linear-data.js"></script>
+<script src="src/pages/a5-linear.js"></script></html>
