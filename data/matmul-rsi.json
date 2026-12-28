@@ -1,0 +1,1767 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "https://github.com/yanhao5023/VisualOperatorBench",
+    "branch": "main",
+    "commit": "33155c75b740e27772ae49a03d2f5b3ac3c6b544",
+    "record_id_format": "A5:<rule>:<point_index>"
+  },
+  "local": {
+    "snapshot": "tasks/a5-linear-78703/shapes.csv",
+    "mapping_key": "M,K,N,dtype,layout + occurrence identity"
+  },
+  "semantics": {
+    "source_us": "end_to_end_scenario_time",
+    "operator_us": "isolated_matmul_segment_time",
+    "source_us_not_used_for_operator_timing": true
+  },
+  "stats": {
+    "source_points": 401868,
+    "local_shapes": 78703,
+    "mapped_local_shapes": 50,
+    "exact": 39,
+    "ambiguous": 11,
+    "operator_measured": 5,
+    "unmapped": 78653
+  },
+  "optimization_rounds": [
+    {
+      "round": 1,
+      "version": "01.06",
+      "decision": "retained",
+      "mechanism": "B panel L2 bypass",
+      "layer": "host_tiling"
+    },
+    {
+      "round": 2,
+      "version": "02.*",
+      "decision": "rejected",
+      "mechanism": "tail-wave cost guards",
+      "layer": "host_tiling"
+    },
+    {
+      "round": 3,
+      "version": "03.*",
+      "decision": "rejected",
+      "mechanism": "K panel depth",
+      "layer": "host_tiling"
+    },
+    {
+      "round": 4,
+      "version": "04.*",
+      "decision": "rejected",
+      "mechanism": "ASW window",
+      "layer": "host_tiling"
+    },
+    {
+      "round": 5,
+      "version": "05.*",
+      "decision": "rejected",
+      "mechanism": "full M and L0C guard",
+      "layer": "host_tiling"
+    },
+    {
+      "round": 6,
+      "version": "06.06",
+      "decision": "retained",
+      "mechanism": "joint balance and multi-wave writeback",
+      "layer": "host_tiling_and_kernel"
+    },
+    {
+      "round": 7,
+      "version": "07.*",
+      "decision": "rejected",
+      "mechanism": "K startup and lookahead",
+      "layer": "pipeline"
+    },
+    {
+      "round": 8,
+      "version": "08.03",
+      "decision": "retained",
+      "mechanism": "NZ single-M B-first",
+      "layer": "kernel_pipeline"
+    },
+    {
+      "round": 9,
+      "version": "09.*",
+      "decision": "rejected",
+      "mechanism": "L0C split writeback",
+      "layer": "kernel_pipeline"
+    },
+    {
+      "round": 10,
+      "version": "10.01",
+      "decision": "retained",
+      "mechanism": "tail-stream B cache bypass",
+      "layer": "host_tiling"
+    },
+    {
+      "round": 11,
+      "version": "11.*",
+      "decision": "rejected",
+      "mechanism": "FP32 loop and BF16 lookahead",
+      "layer": "instruction_pipeline"
+    },
+    {
+      "round": 12,
+      "version": "12.*",
+      "decision": "in_progress",
+      "mechanism": "tail-share and cross-N A retention",
+      "layer": "pipeline_and_kernel"
+    }
+  ],
+  "mappings": [
+    {
+      "local_shape_id": "s00058",
+      "source_record_id": "A5:D_00227:109",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 7.310037,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 1,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": {
+        "native_us": 5.2385,
+        "current_us": 5.1884999999999994,
+        "gain_pct": 0.9544716999141056,
+        "measurement": "unchanged_reused"
+      },
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s00059",
+      "source_record_id": "A5:D_00541:183",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 21.609108,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 1,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s01222",
+      "source_record_id": "A5:D_00228:110",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 7.036035,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 8,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": {
+        "native_us": 5.619,
+        "current_us": 5.53175,
+        "gain_pct": 1.552767396333865,
+        "measurement": "unchanged_reused"
+      },
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s01223",
+      "source_record_id": "A5:D_00046:14",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 74.192371,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 8,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s01223",
+      "source_record_id": "A5:D_00046:14",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 74.192371,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_65602",
+      "shape": {
+        "M": 8,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s01223",
+      "source_record_id": "A5:D_00046:14",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 74.192371,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 8,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s01226",
+      "source_record_id": "A5:D_00542:184",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 22.464113,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 8,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s02499",
+      "source_record_id": "A5:D_00229:111",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 7.532038,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 16,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s02501",
+      "source_record_id": "A5:D_00047:15",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 74.606372,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 16,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s02501",
+      "source_record_id": "A5:D_00047:15",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 74.606372,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_65602",
+      "shape": {
+        "M": 16,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s02501",
+      "source_record_id": "A5:D_00047:15",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 74.606372,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 16,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s02506",
+      "source_record_id": "A5:D_00543:185",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 22.647114,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 16,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s04826",
+      "source_record_id": "A5:D_00048:16",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 87.771439,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 32,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s04826",
+      "source_record_id": "A5:D_00048:16",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 87.771439,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_65602",
+      "shape": {
+        "M": 32,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s04826",
+      "source_record_id": "A5:D_00048:16",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 87.771439,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 32,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s04829",
+      "source_record_id": "A5:D_00544:186",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 23.929119,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 32,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s09736",
+      "source_record_id": "A5:D_00231:113",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 7.744039,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 64,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s09737",
+      "source_record_id": "A5:D_00049:17",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 89.176448,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 64,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s09737",
+      "source_record_id": "A5:D_00049:17",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 89.176448,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_65602",
+      "shape": {
+        "M": 64,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s09737",
+      "source_record_id": "A5:D_00049:17",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 89.176448,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 64,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s09742",
+      "source_record_id": "A5:D_00545:187",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 25.450127,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 64,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s19265",
+      "source_record_id": "A5:D_00232:114",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 7.603038,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 128,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s19269",
+      "source_record_id": "A5:D_00050:18",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 112.283562,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 128,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s19269",
+      "source_record_id": "A5:D_00050:18",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 112.283562,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_65602",
+      "shape": {
+        "M": 128,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s19269",
+      "source_record_id": "A5:D_00050:18",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 112.283562,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 128,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s19275",
+      "source_record_id": "A5:D_00546:188",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 30.695154,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 128,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s37682",
+      "source_record_id": "A5:D_00233:115",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 7.214036,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 256,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s37686",
+      "source_record_id": "A5:D_00051:19",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 159.939797,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 256,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s37686",
+      "source_record_id": "A5:D_00051:19",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 159.939797,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 256,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s37686",
+      "source_record_id": "A5:D_00051:19",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 159.939797,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 256,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s37693",
+      "source_record_id": "A5:D_00547:189",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 44.00222,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 256,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s64264",
+      "source_record_id": "A5:D_00234:116",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 10.384052,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 512,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s64268",
+      "source_record_id": "A5:D_00052:20",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 252.428262,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 512,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s64268",
+      "source_record_id": "A5:D_00052:20",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 252.428262,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 512,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s64268",
+      "source_record_id": "A5:D_00052:20",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 252.428262,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 512,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s64273",
+      "source_record_id": "A5:D_00548:190",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 83.932419,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 512,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77241",
+      "source_record_id": "A5:D_00235:117",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 11.001055,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 1024,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77245",
+      "source_record_id": "A5:D_00053:21",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 459.052293,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 1024,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77245",
+      "source_record_id": "A5:D_00053:21",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 459.052293,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 1024,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77245",
+      "source_record_id": "A5:D_00053:21",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 459.052293,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 1024,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77252",
+      "source_record_id": "A5:D_00549:191",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 156.169769,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 1024,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77566",
+      "source_record_id": "A5:D_00236:118",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 14.402072,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 2048,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": {
+        "native_us": 13.212499999999999,
+        "current_us": 13.2865,
+        "gain_pct": -0.560075685903505,
+        "measurement": "unchanged_reused"
+      },
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77574",
+      "source_record_id": "A5:D_00550:192",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 308.061554,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 2048,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77661",
+      "source_record_id": "A5:P_00215:108",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 15.155076,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_131138",
+      "shape": {
+        "M": 2621,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77662",
+      "source_record_id": "A5:P_00420:182",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 379.828918,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 2621,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77679",
+      "source_record_id": "A5:P_00209:102",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 17.479088,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3276,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77680",
+      "source_record_id": "A5:P_00414:176",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 473.559357,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3276,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77687",
+      "source_record_id": "A5:P_00212:105",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 17.703089,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3277,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": {
+        "native_us": 16.33475,
+        "current_us": 16.353,
+        "gain_pct": -0.11172500344358571,
+        "measurement": "unchanged_reused"
+      },
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77688",
+      "source_record_id": "A5:P_00417:179",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 473.828339,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3277,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77765",
+      "source_record_id": "A5:P_00208:101",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 21.090105,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_131138",
+      "shape": {
+        "M": 3895,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77766",
+      "source_record_id": "A5:P_00413:175",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 578.155945,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3895,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77767",
+      "source_record_id": "A5:P_00213:106",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 21.522108,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_131138",
+      "shape": {
+        "M": 3930,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77768",
+      "source_record_id": "A5:P_00418:180",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 578.833862,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3930,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": {
+        "native_us": 577.78475,
+        "current_us": 577.9379999999999,
+        "gain_pct": -0.02652371839164669,
+        "measurement": "unchanged_reused"
+      },
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77769",
+      "source_record_id": "A5:P_00214:107",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 21.355106,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_131138",
+      "shape": {
+        "M": 3933,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77770",
+      "source_record_id": "A5:P_00419:181",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 578.675903,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3933,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77777",
+      "source_record_id": "A5:P_00211:104",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 21.80411,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_131138",
+      "shape": {
+        "M": 3936,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77778",
+      "source_record_id": "A5:P_00416:178",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 579.18988,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 3936,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77782",
+      "source_record_id": "A5:P_00206:99",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 20.457102,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4080,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77783",
+      "source_record_id": "A5:P_00411:173",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 579.338867,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4080,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77784",
+      "source_record_id": "A5:P_00207:100",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 20.342102,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4090,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77785",
+      "source_record_id": "A5:P_00412:174",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 578.799866,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4090,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77786",
+      "source_record_id": "A5:P_00210:103",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 20.236101,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4095,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77787",
+      "source_record_id": "A5:P_00415:177",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 579.821899,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4095,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "exact",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77967",
+      "source_record_id": "A5:D_00237:119",
+      "source_rule": "D-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Decode",
+      "source_point_us": 19.938099,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77967",
+      "source_record_id": "A5:P_00205:98",
+      "source_rule": "P-R27",
+      "source_scene": "Attention/MLA Indexer K与weight投影",
+      "source_phase": "Prefill",
+      "source_point_us": 20.959105,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 32,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77971",
+      "source_record_id": "A5:D_00055:23",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 1670.034388,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77971",
+      "source_record_id": "A5:D_00055:23",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 1670.034388,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77971",
+      "source_record_id": "A5:D_00055:23",
+      "source_rule": "D-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Decode",
+      "source_point_us": 1670.034388,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77971",
+      "source_record_id": "A5:P_00045:2",
+      "source_rule": "P-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Prefill",
+      "source_point_us": 1689.772466,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77971",
+      "source_record_id": "A5:P_00045:2",
+      "source_rule": "P-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Prefill",
+      "source_point_us": 1689.772466,
+      "operator_occurrence": 2,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77971",
+      "source_record_id": "A5:P_00045:2",
+      "source_rule": "P-R16",
+      "source_scene": "Attention/MLA 融合MLA Prolog",
+      "source_phase": "Prefill",
+      "source_point_us": 1689.772466,
+      "operator_occurrence": 5,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_66",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 1280,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77978",
+      "source_record_id": "A5:D_00551:193",
+      "source_rule": "D-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Decode",
+      "source_point_us": 580.091919,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    },
+    {
+      "local_shape_id": "s77978",
+      "source_record_id": "A5:P_00410:172",
+      "source_rule": "P-R50",
+      "source_scene": "Engram 门投影与残差门控注入",
+      "source_phase": "Prefill",
+      "source_point_us": 581.897888,
+      "operator_occurrence": 0,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance_4162_mix_aic",
+      "shape": {
+        "M": 4096,
+        "K": 5120,
+        "N": 5120,
+        "dtype": "BF16",
+        "layout": "ND"
+      },
+      "mapping_status": "ambiguous",
+      "operator": null,
+      "attribution": "operator_segment_not_attributed_to_end_to_end_us"
+    }
+  ],
+  "round_summaries": [
+    {
+      "round": 1,
+      "review": 57,
+      "version": "01.06",
+      "samples": 8528,
+      "measured": 8528,
+      "reused": 0,
+      "mean_gain_pct": 0.5007191105040227,
+      "total_gain_pct": -0.004417617040863853,
+      "native_mean_us": 356.13022511139775,
+      "mean_us": 356.1459575809099,
+      "native_mean_tflops": 196.6020392477759,
+      "mean_tflops": 197.52772453271822,
+      "source": "round-1/rev-55/scores.json"
+    },
+    {
+      "round": 2,
+      "review": 68,
+      "version": "01.06",
+      "samples": 8528,
+      "measured": 0,
+      "reused": 8528,
+      "mean_gain_pct": 0.5007191105040227,
+      "total_gain_pct": -0.004417617040863853,
+      "native_mean_us": 356.13022511139775,
+      "mean_us": 356.1459575809099,
+      "native_mean_tflops": 196.6020392477759,
+      "mean_tflops": 197.52772453271822,
+      "source": "round-2/retained/scores.json"
+    },
+    {
+      "round": 3,
+      "review": 75,
+      "version": "01.06",
+      "samples": 8528,
+      "measured": 0,
+      "reused": 8528,
+      "mean_gain_pct": 0.5007191105040227,
+      "total_gain_pct": -0.004417617040863853,
+      "native_mean_us": 356.13022511139775,
+      "mean_us": 356.1459575809099,
+      "native_mean_tflops": 196.6020392477759,
+      "mean_tflops": 197.52772453271822,
+      "source": "round-3/retained/scores.json"
+    },
+    {
+      "round": 4,
+      "review": 82,
+      "version": "01.06",
+      "samples": 8528,
+      "measured": 0,
+      "reused": 8528,
+      "mean_gain_pct": 0.5007191105040227,
+      "total_gain_pct": -0.004417617040863853,
+      "native_mean_us": 356.13022511139775,
+      "mean_us": 356.1459575809099,
+      "native_mean_tflops": 196.6020392477759,
+      "mean_tflops": 197.52772453271822,
+      "source": "round-4/retained/scores.json"
+    },
+    {
+      "round": 5,
+      "review": 89,
+      "version": "01.06",
+      "samples": 8528,
+      "measured": 0,
+      "reused": 8528,
+      "mean_gain_pct": 0.5007191105040227,
+      "total_gain_pct": -0.004417617040863853,
+      "native_mean_us": 356.13022511139775,
+      "mean_us": 356.1459575809099,
+      "native_mean_tflops": 196.6020392477759,
+      "mean_tflops": 197.52772453271822,
+      "source": "round-5/retained/scores.json"
+    },
+    {
+      "round": 6,
+      "review": 128,
+      "version": "06.06",
+      "samples": 8528,
+      "measured": 8528,
+      "reused": 0,
+      "mean_gain_pct": 0.6327481124412402,
+      "total_gain_pct": 0.8928056737220191,
+      "native_mean_us": 355.22612960248597,
+      "mean_us": 352.0546505628518,
+      "native_mean_tflops": 198.3979268379109,
+      "mean_tflops": 199.72774113149381,
+      "source": "round-6/rev-126/scores.json"
+    },
+    {
+      "round": 7,
+      "review": 164,
+      "version": "06.06",
+      "samples": 8528,
+      "measured": 8528,
+      "reused": 0,
+      "mean_gain_pct": 0.6238219805487353,
+      "total_gain_pct": 1.109954954626735,
+      "native_mean_us": 356.15893193011254,
+      "mean_us": 352.20572821880864,
+      "native_mean_tflops": 198.18563077417005,
+      "mean_tflops": 199.50747683403767,
+      "source": "round-7/rev-157/scores.json"
+    },
+    {
+      "round": 8,
+      "review": 181,
+      "version": "08.03",
+      "samples": 8528,
+      "measured": 395,
+      "reused": 8133,
+      "mean_gain_pct": 0.6319437311178351,
+      "total_gain_pct": 1.114350474669512,
+      "native_mean_us": 356.14958340173547,
+      "mean_us": 352.1808288285647,
+      "native_mean_tflops": 198.20371960000872,
+      "mean_tflops": 199.54383131797846,
+      "source": "round-8/rev-179/scores.json"
+    },
+    {
+      "round": 9,
+      "review": 193,
+      "version": "08.03",
+      "samples": 8528,
+      "measured": 0,
+      "reused": 8528,
+      "mean_gain_pct": 0.6319437311178351,
+      "total_gain_pct": 1.114350474669512,
+      "native_mean_us": 356.14958340173547,
+      "mean_us": 352.1808288285647,
+      "native_mean_tflops": 198.20371960000872,
+      "mean_tflops": 199.54383131797846,
+      "source": "round-9/rev-191/scores.json"
+    },
+    {
+      "round": 10,
+      "review": 206,
+      "version": "10.01",
+      "samples": 8528,
+      "measured": 416,
+      "reused": 8112,
+      "mean_gain_pct": 0.898778628723105,
+      "total_gain_pct": 1.5029331579996419,
+      "native_mean_us": 356.13660562265477,
+      "mean_us": 350.7841104889775,
+      "native_mean_tflops": 198.21042575387509,
+      "mean_tflops": 200.24484107229802,
+      "source": "round-10/rev-204/scores.json"
+    },
+    {
+      "round": 11,
+      "review": 226,
+      "version": "10.01",
+      "samples": 8528,
+      "measured": 0,
+      "reused": 8528,
+      "mean_gain_pct": 0.898778628723105,
+      "total_gain_pct": 1.5029331579996419,
+      "native_mean_us": 356.13660562265477,
+      "mean_us": 350.7841104889775,
+      "native_mean_tflops": 198.21042575387509,
+      "mean_tflops": 200.24484107229802,
+      "source": "round-11/rev-224/scores.json"
+    }
+  ]
+}
