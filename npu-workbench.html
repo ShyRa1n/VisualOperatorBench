@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>昇腾算子性能工作台 · 硬件流水与架构对比</title>
+<link rel="stylesheet" href="styles/style.css" />
+<link rel="stylesheet" href="styles/npu-workbench.css" />
+</head>
+<body>
+<!-- Unified VisualOperatorBench Topbar -->
+<header class="vob-topbar">
+  <div class="vob-topbar-left">
+    <a class="vob-brand" href="index.html" title="返回理论达成率总览">
+      <span class="vob-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>昇腾算子性能工作台</span>
+    </a>
+    <div class="vob-crumb">
+      <span class="vob-crumb-sep">/</span>
+      <strong>硬件流水与架构对比</strong>
+    </div>
+    <span class="vob-hw-badge"><span class="dot"></span><span id="hwSubtitle">Ascend 950DT · 流水与架构工作台</span></span>
+  </div>
+  <div class="vob-topbar-right">
+    <div class="view-tabs" id="viewTabs" role="tablist" aria-label="视图切换">
+      <button role="tab" data-view="overview" class="active" aria-selected="true">总览对比</button>
+      <button role="tab" data-view="dataflow" aria-selected="false">数据流向图</button>
+    </div>
+    <a class="vob-nav-btn" href="index.html">← 理论达成率总览</a>
+    <a class="vob-nav-btn" href="index.html#ops">算子详情 →</a>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- Filter & Comparison Command Card -->
+  <section class="wb-cmdbar" aria-label="对比配置">
+    <div class="ctl op">
+      <label for="opSelect">算子 / 用例</label>
+      <select id="opSelect"></select>
+    </div>
+
+    <div class="ctl">
+      <label for="verASelect">版本 A (基线)</label>
+      <select id="verASelect"></select>
+    </div>
+
+    <button class="swap-btn" id="swapBtn" title="交换对比版本 (A ↔ B)">⇄</button>
+
+    <div class="ctl">
+      <label for="verBSelect">版本 B (对比)</label>
+      <select id="verBSelect"></select>
+    </div>
+
+    <div class="sep-v"></div>
+
+    <div class="ctl compact">
+      <label for="coreSelect">硬件核数</label>
+      <select id="coreSelect">
+        <option value="32" selected>32 核 (4×8)</option>
+        <option value="28">28 核 (4×7)</option>
+      </select>
+    </div>
+
+    <div class="ctl compact">
+      <label for="unitSelect">时间单位</label>
+      <select id="unitSelect">
+        <option value="us" selected>μs</option>
+        <option value="cycle">cycle (1.65G)</option>
+      </select>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="topbar-actions">
+      <button id="importBtn">导入 JSON / CSV</button>
+      <input type="file" id="importInput" accept=".json,.csv" hidden />
+      <button id="resetBtn">重置视图</button>
+    </div>
+  </section>
+
+  <!-- ===== VIEW 1: Overview & Comparison ===== -->
+  <div id="viewOverview" class="view-panel">
+  <!-- Compact 4-Card KPI Strip -->
+  <section class="kpis" id="kpiStrip"></section>
+
+  <!-- Primary Full-Width Stage: Interactive Dual-Version Pipeline Timeline -->
+  <section class="card pipeline-card">
+    <div class="card-head">
+      <h2>
+        流水线时间轴对比
+        <span class="pill info" id="viewWindowBadge">0.00 — 66.00 μs</span>
+      </h2>
+      <div class="seg" id="ratioModeSeg" title="切换右侧统计列">
+        <button data-mode="util" class="active">流水使用占比 %</button>
+        <button data-mode="wait">PMU 等待比 %</button>
+      </div>
+    </div>
+
+    <div class="pipe-toolbar">
+      <div class="ctrl-group">
+        <button id="playBtn" class="primary" style="min-width:86px">▶ 播放</button>
+        <button id="homeBtn" class="icon" title="回到起点">⏮</button>
+        <button id="prevEvtBtn" class="icon" title="上一个事件 (←)">◀</button>
+        <button id="nextEvtBtn" class="icon" title="下一个事件 (→)">▶</button>
+        <select id="speedSelect" title="播放倍速">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+        <div class="playhead-readout" id="playheadReadout">t = 0.00 μs</div>
+      </div>
+
+      <div class="sep-v" style="height:22px"></div>
+
+      <div class="ctrl-group">
+        <button id="zoomOutBtn" class="icon" title="缩小 (−)">−</button>
+        <input id="zoomSlider" class="zoom-slider" type="range" min="0" max="1000" value="0" aria-label="对数缩放滑块" />
+        <button id="zoomInBtn" class="icon" title="放大 (+)">+</button>
+        <span class="zoom-readout" id="zoomReadout">1.0×</span>
+        <button class="qzoom active" data-z="1">1×</button>
+        <button class="qzoom" data-z="4">4×</button>
+        <button class="qzoom" data-z="10">10×</button>
+        <button class="qzoom" data-z="20">20×</button>
+        <button id="boxZoomBtn" title="拖拽框选放大指定时间区间 (或按住 Shift 拖拽)">框选放大</button>
+        <button id="fitBtn" title="适应全部时间窗口">适应窗口</button>
+      </div>
+
+      <div class="legend">
+        <span><i style="background:var(--mint)"></i>MTE 搬运</span>
+        <span><i style="background:var(--blue)"></i>Cube 矩阵</span>
+        <span><i style="background:var(--vec1)"></i>Vector 向量</span>
+        <span><i style="background:var(--gold)"></i>Fixpipe</span>
+        <span><i style="background:var(--scalar)"></i>Scalar</span>
+      </div>
+    </div>
+
+    <!-- Interactive Minimap -->
+    <div class="minimap-row">
+      <div class="minimap-label">全局缩略图</div>
+      <div class="minimap-wrap" id="minimapWrap">
+        <canvas id="minimapCanvas"></canvas>
+        <div class="minimap-viewport" id="minimapViewport">
+          <div class="minimap-handle left" data-edge="left"></div>
+          <div class="minimap-handle right" data-edge="right"></div>
+        </div>
+      </div>
+      <div class="minimap-meta">
+        <span>拖动窗口平移 / 边缘缩放</span>
+        <span id="minimapSpan">100%</span>
+      </div>
+    </div>
+
+    <!-- Adaptive Time Ruler -->
+    <div class="ruler-row">
+      <div class="ruler-left">单元 / 流水轨</div>
+      <div class="ruler-canvas-wrap" id="rulerWrap">
+        <canvas id="rulerCanvas"></canvas>
+      </div>
+      <div class="ruler-right">
+        <span id="ratioColTitle">流水使用占比</span>
+        <span style="color:var(--wb-muted);font-weight:500">耗时 / 总长</span>
+      </div>
+    </div>
+
+    <!-- Version A Track -->
+    <div class="track-block" id="trackBlockA">
+      <div class="track-banner">
+        <span class="track-badge a" id="badgeA">版本 A · main</span>
+        <div class="t-stats" id="statsA"></div>
+        <div class="t-note" id="noteA"></div>
+      </div>
+      <div class="track-grid">
+        <div class="lane-labels" id="labelsA"></div>
+        <div class="lane-canvas-wrap" id="wrapA">
+          <canvas id="canvasA"></canvas>
+        </div>
+        <div class="lane-ratios" id="ratiosA"></div>
+      </div>
+    </div>
+
+    <!-- Version B Track -->
+    <div class="track-block" id="trackBlockB">
+      <div class="track-banner">
+        <span class="track-badge b" id="badgeB">版本 B · AG</span>
+        <div class="t-stats" id="statsB"></div>
+        <div class="t-note" id="noteB"></div>
+      </div>
+      <div class="track-grid">
+        <div class="lane-labels" id="labelsB"></div>
+        <div class="lane-canvas-wrap" id="wrapB">
+          <canvas id="canvasB"></canvas>
+        </div>
+        <div class="lane-ratios" id="ratiosB"></div>
+      </div>
+    </div>
+
+    <div class="pipe-footer">
+      <span>滚轮以鼠标处为中心缩放（1×–32×） · 放大后拖拽平移 · <kbd>Shift</kbd>+拖拽框选放大 · <kbd>Space</kbd> 播放/暂停 · <kbd>←</kbd>/<kbd>→</kbd> 步进事件</span>
+      <span id="pipeStatus">点击任意流水块联动架构图、源码与 NPU 指令</span>
+    </div>
+  </section>
+
+  <!-- Secondary 3-Column Linked Inspector Deck -->
+  <section class="deck">
+    <!-- Left: Core Overview -->
+    <div class="card core-card">
+      <div class="card-head">
+        <h2>核数总览</h2>
+        <div class="seg" id="coreViewSeg">
+          <button data-v="B" class="active">版本 B</button>
+          <button data-v="A">版本 A</button>
+          <button data-v="diff">差异</button>
+        </div>
+      </div>
+      <div class="core-body">
+        <div class="core-summary">
+          <div>
+            <div class="core-count" id="coreCountText">28 <small>/ 32 核</small></div>
+            <div class="hint" id="coreSubHint" style="font-size:11px;color:var(--wb-muted)">当前版本活跃核数</div>
+          </div>
+          <div class="core-pct" id="corePctText">87.5%</div>
+        </div>
+        <div class="core-meter"><i id="coreMeterFill" style="width:87.5%"></i></div>
+        <div class="core-grid" id="coreGrid"></div>
+        <div class="core-legend" id="coreLegend"></div>
+        <div class="core-detail" id="coreDetail"></div>
+      </div>
+    </div>
+
+    <!-- Center: High-Detail DaVinci Architecture -->
+    <div class="card arch-card">
+      <div class="card-head" style="gap:6px;padding:8px 10px">
+        <h2 style="font-size:12.5px">硬件架构图 · 联动</h2>
+        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+          <div class="seg" id="archModeSeg">
+            <button data-m="singleB" class="active" style="padding:2px 7px">版本 B</button>
+            <button data-m="singleA" style="padding:2px 7px">版本 A</button>
+            <button data-m="dual" style="padding:2px 7px">双版本</button>
+          </div>
+          <button class="arch-jump-btn" id="openDataflowBtn" title="打开片上槽位与搬运数据包级数据流向图">数据流向图 ↗</button>
+        </div>
+      </div>
+      <div class="arch-body">
+        <div class="arch-grid" id="archGrid">
+          <div class="arch-panel" id="archPanelA">
+            <div class="arch-panel-head">
+              <strong style="color:var(--blue)" id="archTitleA">版本 A</strong>
+              <span id="archMetaA">—</span>
+            </div>
+            <div class="arch-canvas-box"><canvas id="archCanvasA"></canvas></div>
+          </div>
+          <div class="arch-panel" id="archPanelB">
+            <div class="arch-panel-head">
+              <strong style="color:var(--mint)" id="archTitleB">版本 B</strong>
+              <span id="archMetaB">—</span>
+            </div>
+            <div class="arch-canvas-box"><canvas id="archCanvasB"></canvas></div>
+          </div>
+        </div>
+        <div class="arch-foot">
+          <div id="archActiveChips">当前时刻空闲</div>
+          <span>点击单元聚焦对应流水轨并跳转事件</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Dual Source & NPU Instruction Panes -->
+    <div class="card code-card">
+      <div class="card-head">
+        <h2>源码 &amp; NPU 指令联动</h2>
+        <div class="seg" id="codeVerSeg">
+          <button data-v="B" class="active">版本 B</button>
+          <button data-v="A">版本 A</button>
+        </div>
+      </div>
+      <div class="code-split">
+        <div class="code-pane">
+          <div class="pane-head">
+            <span id="srcFileName" style="color:var(--wb-text)">源码</span>
+            <span id="srcLineBadge">—</span>
+          </div>
+          <div class="code-scroll" id="srcScroll"></div>
+        </div>
+        <div class="code-pane">
+          <div class="pane-head">
+            <span id="isaFileName" style="color:var(--wb-text)">NPU 指令</span>
+            <span id="isaBadge">—</span>
+          </div>
+          <div class="code-scroll" id="isaScroll"></div>
+        </div>
+      </div>
+      <div class="code-foot">
+        <span id="codeLinkInfo">随时间轴自动高亮涉及代码与指令</span>
+        <span>点击行可反向跳转流水</span>
+      </div>
+    </div>
+  </section>
+  </div><!-- /#viewOverview -->
+
+  <!-- ===== VIEW 2: Chip Memory Slot & Datapath Flow Visualizer ===== -->
+  <div id="viewDataflow" class="view-panel" hidden>
+    <section class="card df-card">
+      <div class="card-head">
+        <h2>
+          片上数据流向与内存槽位图
+          <span class="pill info" id="dfVersionBadge">版本 B · AG</span>
+          <span class="pill muted">参考 operator-visualizer · 逻辑槽位排布</span>
+        </h2>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="seg" id="dfVerSeg" title="切换展示版本">
+            <button data-v="B" class="active">版本 B</button>
+            <button data-v="A">版本 A</button>
+          </div>
+          <div class="seg" id="dfThemeSeg" title="切换画布配色主题">
+            <button data-t="light" class="active">浅色 · 参考同款</button>
+            <button data-t="dark">深色 · 工程图</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="df-toolbar">
+        <div class="ctrl-group">
+          <button id="dfPlayBtn" class="primary" style="min-width:86px">▶ 播放</button>
+          <button id="dfHomeBtn" class="icon" title="回到起点">⏮</button>
+          <button id="dfPrevBtn" class="icon" title="上一个事件 (←)">◀</button>
+          <button id="dfNextBtn" class="icon" title="下一个事件 (→)">▶</button>
+          <select id="dfSpeedSelect" title="播放倍速">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+          <div class="playhead-readout" id="dfPlayheadReadout">t = 0.00 μs</div>
+        </div>
+        <div class="sep-v" style="height:22px"></div>
+        <span style="font-size:11.5px;color:var(--wb-muted)" id="dfStageSummary">拖动下方迷你时间轴可实时观察 GM ↔ L1 ↔ L0A/B ↔ Cube ↔ L0C ↔ UB ↔ Vector/RF 的张量搬运与槽位演化</span>
+      </div>
+
+      <div class="df-mini-row">
+        <div class="df-mini-label">同步时间轴<br><span style="color:var(--wb-dim);font-size:9.5px">点击/拖动回放</span></div>
+        <div class="df-mini-wrap" id="dfMiniWrap">
+          <canvas id="dfMiniCanvas"></canvas>
+        </div>
+        <div class="df-mini-meta">
+          <div>进度：<b id="dfProgressPct">0.0%</b></div>
+          <div id="dfActiveCount">活跃通路：0</div>
+        </div>
+      </div>
+
+      <div class="df-legend">
+        <span><i style="background:#2563eb"></i>A 矩阵 (GM → L1 → L0A)</span>
+        <span><i style="background:#0891b2"></i>B 矩阵 (GM → L1 → L0B)</span>
+        <span><i style="background:#d97706"></i>Y / L0C 中间态 (FixPipe)</span>
+        <span><i style="background:#059669"></i>Tmp 向量临时 (UB 计算)</span>
+        <span><i style="background:#e11d48"></i>Out / SIMD RF (输出与寄存器)</span>
+        <span><i style="background:#cbd5e1"></i>已预留空闲槽位</span>
+      </div>
+
+      <div class="df-canvas-stage light" id="dfCanvasStage">
+        <div class="df-canvas-box">
+          <canvas id="dfCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="df-footer">
+        <div class="df-active-tags" id="dfActiveTags">当前时刻空闲</div>
+        <span>悬停任意存储块 / 端口 / 单元查看详情 · 点击模块跳转对应流水事件 · 与「总览对比」共享时间指针</span>
+      </div>
+    </section>
+  </div><!-- /#viewDataflow -->
+
+</div>
+
+<!-- Floating Tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- Fixed Bottom Pull-Up Drawer -->
+<section class="drawer" id="drawer" aria-label="上板数据汇总">
+  <div class="drawer-handle" id="drawerHandle" title="点击展开/收起，或上下拖拽调整高度">
+    <div class="drawer-pill"></div>
+    <h3>上板数据汇总</h3>
+    <div class="drawer-badges">
+      <span class="pill good">MiniMax M3-Flash 实测 ×2</span>
+      <span class="pill info">SparseFlashMlaVllm ×3</span>
+      <span class="pill warn" id="rsiBadge">RSI 迭代</span>
+    </div>
+    <div class="drawer-right">
+      <span id="drawerHint">点击或上拉展开对比表</span>
+      <span class="drawer-chev">⌃</span>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-toolbar">
+      <div class="seg" id="drawerTabSeg">
+        <button data-tab="all" class="active">全部</button>
+        <button data-tab="real-minimax">MiniMax M3-Flash 实测</button>
+        <button data-tab="real-sparse">SparseFlashMlaVllm</button>
+        <button data-tab="sample-rsi">RSI 迭代</button>
+      </div>
+      <input type="search" class="drawer-search" id="drawerSearch" placeholder="搜索模型 / Shape / 版本 / Kernel..." />
+      <div class="drawer-kpis" id="drawerKpis"></div>
+    </div>
+    <div class="table-wrap">
+      <table class="ob" id="onboardTable">
+        <thead>
+          <tr>
+            <th data-col="sourceLabel">数据来源</th>
+            <th data-col="model">模型</th>
+            <th data-col="version">版本 / 配置</th>
+            <th data-col="shape">Shape / 场景</th>
+            <th data-col="dtype">精度</th>
+            <th data-col="measuredUs" class="num">实测耗时 (μs)</th>
+            <th data-col="theoreticalUs" class="num">理论 (μs)</th>
+            <th data-col="achievementPct" class="num">达成率</th>
+            <th data-col="mfuPct" class="num">MFU</th>
+            <th data-col="mbuPct" class="num">MBU</th>
+            <th data-col="blockNum" class="num">Block Num</th>
+            <th data-col="cubeUtilPct" class="num">Cube 利用率</th>
+            <th data-col="aicMte2Ratio" class="num">MTE2 Ratio</th>
+            <th data-col="l2ReadHitPct" class="num">L2 读命中</th>
+            <th data-col="kernel">Kernel</th>
+          </tr>
+        </thead>
+        <tbody id="onboardTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script src="data/npu-workbench-data.js"></script>
+<script src="src/pages/npu-workbench.js"></script>
+</body>
+</html>

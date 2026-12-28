@@ -4,6 +4,7 @@
 
 - **工作台主页**：https://yanhao5023.github.io/VisualOperatorBench/
 - **Linear 内核实测页**：https://yanhao5023.github.io/VisualOperatorBench/a5-linear.html
+- **硬件流水与架构对比工作台**：https://yanhao5023.github.io/VisualOperatorBench/npu-workbench.html
 
 所有曲线投影、理论模型切换（MFU / MBU / 理论达成率）、总览热力图、A5 分片按需加载均在浏览器端完成；RSI 逐轮优化对比数据从静态文件 `data/rsi.json` 读取。
 
