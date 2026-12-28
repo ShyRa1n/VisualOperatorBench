@@ -3,39 +3,38 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>昇腾算子工作台 · 总览对比</title>
+<title>昇腾算子性能工作台 · 硬件流水与架构对比</title>
+<link rel="stylesheet" href="styles/style.css" />
 <link rel="stylesheet" href="styles/npu-workbench.css" />
 </head>
 <body>
-<div class="app">
-
-  <!-- Top Command Bar -->
-  <header class="topbar">
-    <a class="back-home" href="index.html" title="返回理论达成率总览">← 返回总览</a>
-    <div class="sep-v"></div>
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#3ee0b8" stroke-width="2" stroke-linecap="round">
-          <rect x="4" y="4" width="6" height="6" rx="1"/>
-          <rect x="14" y="4" width="6" height="6" rx="1" stroke="#5ba8ff"/>
-          <rect x="4" y="14" width="6" height="6" rx="1" stroke="#ffb85c"/>
-          <rect x="14" y="14" width="6" height="6" rx="1"/>
-          <path d="M10 7h4M10 17h4M7 10v4M17 10v4" stroke-opacity=".6"/>
-        </svg>
-      </div>
-      <div>
-        <div class="brand-title">昇腾算子工作台</div>
-        <div class="brand-sub"><span class="dot"></span><span id="hwSubtitle">Ascend 950DT · 流水与架构工作台</span></div>
-      </div>
+<!-- Unified VisualOperatorBench Topbar -->
+<header class="vob-topbar">
+  <div class="vob-topbar-left">
+    <a class="vob-brand" href="index.html" title="返回理论达成率总览">
+      <span class="vob-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>昇腾算子性能工作台</span>
+    </a>
+    <div class="vob-crumb">
+      <span class="vob-crumb-sep">/</span>
+      <strong>硬件流水与架构对比</strong>
     </div>
-
+    <span class="vob-hw-badge"><span class="dot"></span><span id="hwSubtitle">Ascend 950DT · 流水与架构工作台</span></span>
+  </div>
+  <div class="vob-topbar-right">
     <div class="view-tabs" id="viewTabs" role="tablist" aria-label="视图切换">
       <button role="tab" data-view="overview" class="active" aria-selected="true">总览对比</button>
       <button role="tab" data-view="dataflow" aria-selected="false">数据流向图</button>
     </div>
+    <a class="vob-nav-btn" href="index.html">← 理论达成率总览</a>
+    <a class="vob-nav-btn" href="index.html#ops">算子详情 →</a>
+  </div>
+</header>
 
-    <div class="sep-v"></div>
+<div class="app">
 
+  <!-- Filter & Comparison Command Card -->
+  <section class="wb-cmdbar" aria-label="对比配置">
     <div class="ctl op">
       <label for="opSelect">算子 / 用例</label>
       <select id="opSelect"></select>
@@ -52,6 +51,8 @@
       <label for="verBSelect">版本 B (对比)</label>
       <select id="verBSelect"></select>
     </div>
+
+    <div class="sep-v"></div>
 
     <div class="ctl compact">
       <label for="coreSelect">硬件核数</label>
@@ -76,7 +77,7 @@
       <input type="file" id="importInput" accept=".json,.csv" hidden />
       <button id="resetBtn">重置视图</button>
     </div>
-  </header>
+  </section>
 
   <!-- ===== VIEW 1: Overview & Comparison ===== -->
   <div id="viewOverview" class="view-panel">
@@ -159,7 +160,7 @@
       </div>
       <div class="ruler-right">
         <span id="ratioColTitle">流水使用占比</span>
-        <span style="color:var(--muted);font-weight:500">耗时 / 总长</span>
+        <span style="color:var(--wb-muted);font-weight:500">耗时 / 总长</span>
       </div>
     </div>
 
@@ -217,7 +218,7 @@
         <div class="core-summary">
           <div>
             <div class="core-count" id="coreCountText">28 <small>/ 32 核</small></div>
-            <div class="hint" id="coreSubHint" style="font-size:10.5px;color:var(--muted)">当前版本活跃核数</div>
+            <div class="hint" id="coreSubHint" style="font-size:11px;color:var(--wb-muted)">当前版本活跃核数</div>
           </div>
           <div class="core-pct" id="corePctText">87.5%</div>
         </div>
@@ -277,14 +278,14 @@
       <div class="code-split">
         <div class="code-pane">
           <div class="pane-head">
-            <span id="srcFileName" style="color:var(--text)">源码</span>
+            <span id="srcFileName" style="color:var(--wb-text)">源码</span>
             <span id="srcLineBadge">—</span>
           </div>
           <div class="code-scroll" id="srcScroll"></div>
         </div>
         <div class="code-pane">
           <div class="pane-head">
-            <span id="isaFileName" style="color:var(--text)">NPU 指令</span>
+            <span id="isaFileName" style="color:var(--wb-text)">NPU 指令</span>
             <span id="isaBadge">—</span>
           </div>
           <div class="code-scroll" id="isaScroll"></div>
@@ -334,11 +335,11 @@
           <div class="playhead-readout" id="dfPlayheadReadout">t = 0.00 μs</div>
         </div>
         <div class="sep-v" style="height:22px"></div>
-        <span style="font-size:11.5px;color:var(--muted)" id="dfStageSummary">拖动下方迷你时间轴可实时观察 GM ↔ L1 ↔ L0A/B ↔ Cube ↔ L0C ↔ UB ↔ Vector/RF 的张量搬运与槽位演化</span>
+        <span style="font-size:11.5px;color:var(--wb-muted)" id="dfStageSummary">拖动下方迷你时间轴可实时观察 GM ↔ L1 ↔ L0A/B ↔ Cube ↔ L0C ↔ UB ↔ Vector/RF 的张量搬运与槽位演化</span>
       </div>
 
       <div class="df-mini-row">
-        <div class="df-mini-label">同步时间轴<br><span style="color:var(--dim);font-size:9.5px">点击/拖动回放</span></div>
+        <div class="df-mini-label">同步时间轴<br><span style="color:var(--wb-dim);font-size:9.5px">点击/拖动回放</span></div>
         <div class="df-mini-wrap" id="dfMiniWrap">
           <canvas id="dfMiniCanvas"></canvas>
         </div>
@@ -383,7 +384,7 @@
     <div class="drawer-badges">
       <span class="pill good">MiniMax M3-Flash 实测 ×2</span>
       <span class="pill info">SparseFlashMlaVllm ×3</span>
-      <span class="pill warn">RSI 迭代待接入</span>
+      <span class="pill warn" id="rsiBadge">RSI 迭代</span>
     </div>
     <div class="drawer-right">
       <span id="drawerHint">点击或上拉展开对比表</span>
@@ -396,7 +397,7 @@
         <button data-tab="all" class="active">全部</button>
         <button data-tab="real-minimax">MiniMax M3-Flash 实测</button>
         <button data-tab="real-sparse">SparseFlashMlaVllm</button>
-        <button data-tab="sample-rsi">RSI 迭代 (待接入)</button>
+        <button data-tab="sample-rsi">RSI 迭代</button>
       </div>
       <input type="search" class="drawer-search" id="drawerSearch" placeholder="搜索模型 / Shape / 版本 / Kernel..." />
       <div class="drawer-kpis" id="drawerKpis"></div>

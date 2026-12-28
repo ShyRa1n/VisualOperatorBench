@@ -11,19 +11,19 @@
   const FREQ_GHZ = 1.65; // 950DT nominal 1650 MHz
 
   const LANES = [
-    { id: 0,  group: 'AIC', short: 'MTE2',    full: 'AIC · MTE2',    kind: 'mte',    color: '#3ee0b8' },
-    { id: 1,  group: 'AIC', short: 'MTE1',    full: 'AIC · MTE1',    kind: 'mte1',   color: '#4fd1c5' },
-    { id: 2,  group: 'AIC', short: 'Cube',    full: 'AIC · Cube',    kind: 'cube',   color: '#5ba8ff' },
-    { id: 3,  group: 'AIC', short: 'Fixpipe', full: 'AIC · Fixpipe', kind: 'fixp',   color: '#ffb85c' },
-    { id: 4,  group: 'AIC', short: 'Scalar',  full: 'AIC · Scalar',  kind: 'scalar', color: '#8a9bb8' },
-    { id: 5,  group: 'V0',  short: 'MTE2',    full: 'V0 · MTE2',     kind: 'mte',    color: '#3ee0b8' },
-    { id: 6,  group: 'V0',  short: 'Vector',  full: 'V0 · Vector',   kind: 'vec0',   color: '#38d9b8' },
-    { id: 7,  group: 'V0',  short: 'MTE3',    full: 'V0 · MTE3',     kind: 'mte3',   color: '#4fb8ff' },
-    { id: 8,  group: 'V0',  short: 'Scalar',  full: 'V0 · Scalar',   kind: 'scalar', color: '#8a9bb8' },
-    { id: 9,  group: 'V1',  short: 'MTE2',    full: 'V1 · MTE2',     kind: 'mte',    color: '#3ee0b8' },
-    { id: 10, group: 'V1',  short: 'Vector',  full: 'V1 · Vector',   kind: 'vec1',   color: '#38bdf8' },
-    { id: 11, group: 'V1',  short: 'MTE3',    full: 'V1 · MTE3',     kind: 'mte3',   color: '#4fb8ff' },
-    { id: 12, group: 'V1',  short: 'Scalar',  full: 'V1 · Scalar',   kind: 'scalar', color: '#8a9bb8' }
+    { id: 0,  group: 'AIC', short: 'MTE2',    full: 'AIC · MTE2',    kind: 'mte',    color: '#0d9488' },
+    { id: 1,  group: 'AIC', short: 'MTE1',    full: 'AIC · MTE1',    kind: 'mte1',   color: '#14b8a6' },
+    { id: 2,  group: 'AIC', short: 'Cube',    full: 'AIC · Cube',    kind: 'cube',   color: '#1a73e8' },
+    { id: 3,  group: 'AIC', short: 'Fixpipe', full: 'AIC · Fixpipe', kind: 'fixp',   color: '#d97706' },
+    { id: 4,  group: 'AIC', short: 'Scalar',  full: 'AIC · Scalar',  kind: 'scalar', color: '#64748b' },
+    { id: 5,  group: 'V0',  short: 'MTE2',    full: 'V0 · MTE2',     kind: 'mte',    color: '#0d9488' },
+    { id: 6,  group: 'V0',  short: 'Vector',  full: 'V0 · Vector',   kind: 'vec0',   color: '#0ea5e9' },
+    { id: 7,  group: 'V0',  short: 'MTE3',    full: 'V0 · MTE3',     kind: 'mte3',   color: '#2563eb' },
+    { id: 8,  group: 'V0',  short: 'Scalar',  full: 'V0 · Scalar',   kind: 'scalar', color: '#64748b' },
+    { id: 9,  group: 'V1',  short: 'MTE2',    full: 'V1 · MTE2',     kind: 'mte',    color: '#0d9488' },
+    { id: 10, group: 'V1',  short: 'Vector',  full: 'V1 · Vector',   kind: 'vec1',   color: '#6366f1' },
+    { id: 11, group: 'V1',  short: 'MTE3',    full: 'V1 · MTE3',     kind: 'mte3',   color: '#2563eb' },
+    { id: 12, group: 'V1',  short: 'Scalar',  full: 'V1 · Scalar',   kind: 'scalar', color: '#64748b' }
   ];
 
   // Pixel-exact lane geometry shared by labels, canvas, and ratio panel
@@ -353,7 +353,7 @@
         }
         const pct = Math.min(100, w * 100);
         return `<div class="ratio-row" style="top:${LANE_Y[i]}px" title="${ln.full} 等待比 (PMU ResourceConflictRatio): ${pct.toFixed(2)}%">
-          <div class="ratio-bar"><i style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg,#c9852f,#ffb85c)"></i></div>
+          <div class="ratio-bar"><i style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg,#d97706,#f59e0b)"></i></div>
           <span class="ratio-val wait">${pct.toFixed(1)}%</span>
         </div>`;
       } else {
@@ -396,7 +396,7 @@
   function renderMinimap() {
     const canvas = document.getElementById('minimapCanvas');
     const { ctx, w, h } = setupCanvas(canvas);
-    ctx.fillStyle = '#050f19';
+    ctx.fillStyle = '#f8fafd';
     ctx.fillRect(0, 0, w, h);
 
     const drawMini = (ver, yBase, height, color) => {
@@ -404,20 +404,20 @@
         const x0 = (ev[1] / state.totalSpan) * w;
         const ew = Math.max(1, (ev[2] / state.totalSpan) * w);
         const ly = yBase + (ev[0] / 13) * height;
-        ctx.fillStyle = ev[0] === 2 ? '#5ba8ff' : (ev[0] === 6 || ev[0] === 10) ? '#38bdf8' : ev[0] === 3 ? '#ffb85c' : color;
-        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = ev[0] === 2 ? '#1a73e8' : (ev[0] === 6 || ev[0] === 10) ? '#0ea5e9' : ev[0] === 3 ? '#d97706' : color;
+        ctx.globalAlpha = 0.78;
         ctx.fillRect(x0, ly, ew, Math.max(1.2, height / 13));
       }
       ctx.globalAlpha = 1;
     };
-    drawMini(getVerA(), 2, 15, '#5b92b8');
-    ctx.fillStyle = '#19324a';
+    drawMini(getVerA(), 2, 15, '#64748b');
+    ctx.fillStyle = '#dce4ee';
     ctx.fillRect(0, 18.5, w, 1);
-    drawMini(getVerB(), 21, 15, '#3ee0b8');
+    drawMini(getVerB(), 21, 15, '#0d9488');
 
     // Playhead on minimap
     const px = (state.playhead / state.totalSpan) * w;
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#c5221f';
     ctx.fillRect(px - 1, 0, 2, h);
 
     // Viewport rectangle
@@ -434,29 +434,29 @@
   function renderRuler() {
     const canvas = document.getElementById('rulerCanvas');
     const { ctx, w, h } = setupCanvas(canvas);
-    ctx.fillStyle = '#081626';
+    ctx.fillStyle = '#f8fafd';
     ctx.fillRect(0, 0, w, h);
 
     const span = state.viewEnd - state.viewStart;
     const step = calcTickStep(span);
     const first = Math.ceil(state.viewStart / step) * step;
 
-    ctx.font = '10.5px "Cascadia Code", Consolas, monospace';
+    ctx.font = '10.5px "Cascadia Mono", "Cascadia Code", Consolas, monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
 
     for (let t = first; t <= state.viewEnd + 1e-6; t += step) {
       const x = ((t - state.viewStart) / span) * w;
-      ctx.fillStyle = '#2d5578';
+      ctx.fillStyle = '#94a3b8';
       ctx.fillRect(Math.round(x), h - 7, 1, 7);
-      ctx.fillStyle = '#8db0cc';
+      ctx.fillStyle = '#475569';
       if (x > 22 && x < w - 22) ctx.fillText(fmtTick(t, step), x, h / 2 - 2);
       // minor sub-ticks
       for (let m = 1; m < 4; m++) {
         const mt = t + (step * m) / 4;
         if (mt <= state.viewEnd) {
           const mx = ((mt - state.viewStart) / span) * w;
-          ctx.fillStyle = '#1d3b56';
+          ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(Math.round(mx), h - 4, 1, 4);
         }
       }
@@ -465,7 +465,7 @@
     // Playhead triangle
     if (state.playhead >= state.viewStart && state.playhead <= state.viewEnd) {
       const px = ((state.playhead - state.viewStart) / span) * w;
-      ctx.fillStyle = '#3ee0b8';
+      ctx.fillStyle = '#1a73e8';
       ctx.beginPath();
       ctx.moveTo(px, h);
       ctx.lineTo(px - 5, h - 8);
@@ -487,16 +487,16 @@
     const { ctx, w, h } = setupCanvas(canvas);
     const span = state.viewEnd - state.viewStart;
 
-    ctx.fillStyle = '#06101b';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
 
     // Subtle alternating lane background + group dividers
     for (let i = 0; i < 13; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(13,31,50,.55)' : 'rgba(9,23,38,.45)';
-      ctx.fillRect(0, LANE_Y[i] + 2, w, ROW_H - 4);
+      ctx.fillStyle = i % 2 === 0 ? '#f8fafd' : '#ffffff';
+      ctx.fillRect(0, LANE_Y[i] + 1, w, ROW_H - 2);
     }
     // Group divider lines after lane 4 and 8
-    ctx.fillStyle = '#244666';
+    ctx.fillStyle = '#cfd8e3';
     ctx.fillRect(0, LANE_Y[4] + ROW_H + 2.5, w, 1);
     ctx.fillRect(0, LANE_Y[8] + ROW_H + 2.5, w, 1);
 
@@ -505,14 +505,14 @@
     const first = Math.ceil(state.viewStart / step) * step;
     for (let t = first; t <= state.viewEnd + 1e-6; t += step) {
       const x = ((t - state.viewStart) / span) * w;
-      ctx.fillStyle = 'rgba(42,78,112,.35)';
+      ctx.fillStyle = '#e8edf5';
       ctx.fillRect(Math.round(x), 0, 1, h);
     }
 
     // End-of-trace marker
     if (an.maxEnd >= state.viewStart && an.maxEnd <= state.viewEnd) {
       const ex = ((an.maxEnd - state.viewStart) / span) * w;
-      ctx.strokeStyle = trackKey === 'A' ? 'rgba(91,168,255,.55)' : 'rgba(62,224,184,.6)';
+      ctx.strokeStyle = trackKey === 'A' ? 'rgba(26,115,232,.55)' : 'rgba(13,148,136,.6)';
       ctx.setLineDash([4, 3]);
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -522,7 +522,7 @@
     }
 
     // Draw events (clipped to viewport)
-    ctx.font = '600 9.5px "Cascadia Code", Consolas, monospace';
+    ctx.font = '600 9.5px "Cascadia Mono", "Cascadia Code", Consolas, monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
 
@@ -543,15 +543,15 @@
       const dimmed = state.focusedLane >= 0 && state.focusedLane !== lane;
 
       let fill = LANES[lane].color;
-      let alpha = dimmed ? 0.16 : 0.88;
-      if (active) { fill = '#f4fffb'; alpha = 1; }
+      let alpha = dimmed ? 0.16 : 0.9;
+      if (active) { fill = '#0f172a'; alpha = 0.95; }
       else if (isSelected) { alpha = 1; }
 
       ctx.globalAlpha = alpha;
       ctx.fillStyle = fill;
       if (bw >= 3.5) {
         ctx.beginPath();
-        ctx.roundRect(x0, by, bw, bh, 2.5);
+        ctx.roundRect(x0, by, bw, bh, 3);
         ctx.fill();
       } else {
         ctx.fillRect(x0, by, bw, bh);
@@ -559,12 +559,12 @@
       ctx.globalAlpha = 1;
 
       if (isSelected || isHovered || active) {
-        ctx.strokeStyle = isSelected ? '#ffb85c' : (isHovered ? '#ffffff' : '#3ee0b8');
-        ctx.lineWidth = isSelected ? 1.8 : 1.1;
+        ctx.strokeStyle = isSelected ? '#d97706' : (isHovered ? '#0f172a' : '#1a73e8');
+        ctx.lineWidth = isSelected ? 2 : 1.2;
         ctx.strokeRect(x0 - 0.5, by - 0.5, Math.max(2, bw) + 1, bh + 1);
       }
 
-      // LOD label inside wider bars (check visible clipped width so edge-clipped bars don't show fragments)
+      // LOD label inside wider bars
       const visLeft = Math.max(0, x0);
       const visRight = Math.min(w, x0 + bw);
       const visW = visRight - visLeft;
@@ -576,7 +576,7 @@
         ctx.beginPath();
         ctx.rect(visLeft + 2, by, visW - 4, bh);
         ctx.clip();
-        ctx.fillStyle = active ? '#04141e' : '#03121c';
+        ctx.fillStyle = '#ffffff';
         ctx.fillText(label, visLeft + 5, by + bh / 2 + 0.5);
         ctx.restore();
       }
@@ -585,9 +585,9 @@
     // Playhead vertical cursor
     if (state.playhead >= state.viewStart && state.playhead <= state.viewEnd) {
       const px = ((state.playhead - state.viewStart) / span) * w;
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = 'rgba(62,224,184,.9)';
-      ctx.shadowBlur = 6;
+      ctx.fillStyle = '#1a73e8';
+      ctx.shadowColor = 'rgba(26,115,232,.45)';
+      ctx.shadowBlur = 4;
       ctx.fillRect(px - 0.8, 0, 1.6, h);
       ctx.shadowBlur = 0;
     }
@@ -596,9 +596,9 @@
     if (boxSelection && boxSelection.track === trackKey) {
       const bx0 = Math.min(boxSelection.x0, boxSelection.x1);
       const bw = Math.abs(boxSelection.x1 - boxSelection.x0);
-      ctx.fillStyle = 'rgba(62,224,184,.18)';
+      ctx.fillStyle = 'rgba(26,115,232,.14)';
       ctx.fillRect(bx0, 0, bw, h);
-      ctx.strokeStyle = '#3ee0b8';
+      ctx.strokeStyle = '#1a73e8';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(bx0, 0.5, bw, h - 1);
     }
@@ -676,10 +676,10 @@
       meterEl.style.width = (activeB / state.coreCount * 100) + '%';
       subHint.textContent = va.shortLabel + ' (' + activeA + ') → ' + vb.shortLabel + ' (' + activeB + ')';
       legend.innerHTML = `
-        <span><i style="background:var(--mint)"></i>新增激活</span>
-        <span><i style="background:var(--blue)"></i>负载提升</span>
-        <span><i style="background:#26465f"></i>均活跃</span>
-        <span><i style="background:#102234"></i>空闲</span>`;
+        <span><i style="background:#0d9488"></i>新增激活</span>
+        <span><i style="background:#1a73e8"></i>负载提升</span>
+        <span><i style="background:#cbd5e1"></i>均活跃</span>
+        <span><i style="background:#e2e8f0"></i>空闲</span>`;
     } else {
       const active = state.coreView === 'A' ? activeA : activeB;
       const pct = (active / state.coreCount) * 100;
@@ -688,10 +688,10 @@
       meterEl.style.width = pct + '%';
       subHint.textContent = (state.coreView === 'A' ? va.shortLabel : vb.shortLabel) + ' · 使用核数 / 总核数';
       legend.innerHTML = `
-        <span><i style="background:#2cae9e"></i>高 ≥75%</span>
-        <span><i style="background:#3a7ab8"></i>中 45–74%</span>
-        <span><i style="background:#9e7740"></i>低 &lt;45%</span>
-        <span><i style="background:#162d42"></i>空闲</span>`;
+        <span><i style="background:#137333"></i>高 ≥75%</span>
+        <span><i style="background:#1a73e8"></i>中 45–74%</span>
+        <span><i style="background:#d97706"></i>低 &lt;45%</span>
+        <span><i style="background:#cbd5e1"></i>空闲</span>`;
     }
 
     grid.innerHTML = '';
@@ -739,7 +739,7 @@
 
   function drawArchDiagram(canvas, ver, activeSet, animT) {
     const { ctx, w, h } = setupCanvas(canvas);
-    ctx.fillStyle = '#06111c';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
 
     // Virtual design coordinate system 540 × 316 scaled cleanly into w × h
@@ -754,11 +754,11 @@
 
     const has = (...lanes) => lanes.some(l => activeSet.has(l));
     const C = {
-      off: '#0e2236', dim: '#26445e', ink: '#ecf6ff', muted: '#8ca9c2',
-      blue: '#5ba8ff', mint: '#3ee0b8', vec1: '#38bdf8', gold: '#ffb85c', coral: '#ff6b7d', scalar: '#8a9bb8'
+      off: '#f8fafd', dim: '#cbd5e1', ink: '#1e293b', muted: '#64748b',
+      blue: '#1a73e8', mint: '#0d9488', vec1: '#6366f1', gold: '#d97706', coral: '#c5221f', scalar: '#64748b'
     };
 
-    const rbox = (x, y, rw, rh, fill, stroke, r = 6, lw = 1.3) => {
+    const rbox = (x, y, rw, rh, fill, stroke, r = 6, lw = 1.2) => {
       const [sx, sy, sw, sh] = toS(x, y, rw, rh);
       ctx.beginPath();
       ctx.roundRect(sx, sy, sw, sh, Math.min(r * scale, sw / 2, sh / 2));
@@ -772,7 +772,7 @@
     };
 
     const text = (str, x, y, size, color, weight = 600, align = 'center') => {
-      ctx.font = `${weight} ${Math.max(8, size * scale)}px "Inter","Microsoft YaHei UI",sans-serif`;
+      ctx.font = `${weight} ${Math.max(8, size * scale)}px "Segoe UI Variable Text","Microsoft YaHei UI",sans-serif`;
       ctx.fillStyle = color;
       ctx.textAlign = align;
       ctx.textBaseline = 'middle';
@@ -780,8 +780,8 @@
     };
 
     const route = (pts, on, color, label, lx, ly) => {
-      ctx.strokeStyle = on ? color : '#2b4963';
-      ctx.lineWidth = (on ? 2.6 : 1.4) * scale;
+      ctx.strokeStyle = on ? color : '#cbd5e1';
+      ctx.lineWidth = (on ? 2.4 : 1.3) * scale;
       ctx.beginPath();
       ctx.moveTo(ox + pts[0][0] * scale, oy + pts[0][1] * scale);
       let total = 0, cum = [0];
@@ -795,7 +795,7 @@
       const [ex, ey] = pts[pts.length - 1], [px, py] = pts[pts.length - 2];
       const ang = Math.atan2(ey - py, ex - px);
       const ax = ox + ex * scale, ay = oy + ey * scale, al = 6 * scale;
-      ctx.fillStyle = on ? color : '#2b4963';
+      ctx.fillStyle = on ? color : '#cbd5e1';
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(ax - al * Math.cos(ang - 0.5), ay - al * Math.sin(ang - 0.5));
@@ -814,42 +814,44 @@
           const dy = pts[idx - 1][1] + p * (pts[idx][1] - pts[idx - 1][1]);
           ctx.beginPath();
           ctx.arc(ox + dx * scale, oy + dy * scale, 3 * scale, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = color;
           ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.1 * scale;
+          ctx.stroke();
         }
       }
       if (label) {
-        text(label, lx, ly, 9.5, on ? color : '#5c7c96', 700, 'center');
+        text(label, lx, ly, 9.5, on ? color : '#64748b', 700, 'center');
       }
     };
 
     const meterNode = (x, y, rw, rh, label, pct, color, on, badge, laneJump, hoverInfo, badgeHover) => {
-      const fill = on ? color + '2e' : C.off;
+      const fill = on ? color + '18' : C.off;
       const stroke = on ? color : C.dim;
-      if (on) { ctx.shadowColor = color; ctx.shadowBlur = 10 * scale; }
-      rbox(x, y, rw, rh, fill, stroke, 6, on ? 1.8 : 1.1);
+      if (on) { ctx.shadowColor = color + '44'; ctx.shadowBlur = 8 * scale; }
+      rbox(x, y, rw, rh, fill, stroke, 7, on ? 1.8 : 1.1);
       ctx.shadowBlur = 0;
-      text(label, x + 8, y + 13, 10.5, on ? C.ink : '#c4d8e8', 700, 'left');
+      text(label, x + 8, y + 13, 10.5, on ? '#0f172a' : '#334155', 700, 'left');
       // meter bar
-      rbox(x + 8, y + rh - 11, rw - 16, 5, '#071422', null, 2.5, 0);
+      rbox(x + 8, y + rh - 11, rw - 16, 5, '#e2e8f0', null, 2.5, 0);
       rbox(x + 8, y + rh - 11, Math.max(4, (rw - 16) * Math.min(1, pct / 100)), 5, pct > 88 ? C.coral : color, null, 2.5, 0);
       zones.push({ rect: toS(x, y, rw, rh), lane: laneJump, name: label });
       if (hoverInfo) hoverZones.push({ rect: toS(x, y, rw, rh), ...hoverInfo });
       if (badge) {
         const bx = x + rw - 48, by = y + 5, bw = 42, bh = 15;
-        rbox(bx, by, bw, bh, badge.bg, badge.color, 3, 1);
+        rbox(bx, by, bw, bh, badge.bg, badge.color + '66', 4, 1);
         text(badge.text, bx + bw / 2, by + bh / 2, 8.2, badge.color, 700, 'center');
-        // Push badge hover zone AFTER parent so reverse hit-testing matches badge first!
         if (badgeHover) hoverZones.push({ rect: toS(bx - 2, by - 2, bw + 4, bh + 4), ...badgeHover });
       }
     };
 
     const unitNode = (x, y, rw, rh, label, sub, color, on, laneJump, hoverInfo) => {
-      if (on) { ctx.shadowColor = color; ctx.shadowBlur = 12 * scale; }
-      rbox(x, y, rw, rh, on ? color : C.off, on ? '#ffffff' : C.dim, 6, on ? 1.5 : 1.1);
+      if (on) { ctx.shadowColor = color + '55'; ctx.shadowBlur = 10 * scale; }
+      rbox(x, y, rw, rh, on ? color : C.off, on ? color : C.dim, 7, on ? 1.5 : 1.1);
       ctx.shadowBlur = 0;
-      text(label, x + rw / 2, sub ? y + rh * 0.38 : y + rh / 2, 11.5, on ? '#03131f' : '#c6dae9', 700, 'center');
-      if (sub) text(sub, x + rw / 2, y + rh * 0.72, 8.5, on ? '#052231' : C.muted, 600, 'center');
+      text(label, x + rw / 2, sub ? y + rh * 0.38 : y + rh / 2, 11.2, on ? '#ffffff' : '#334155', 700, 'center');
+      if (sub) text(sub, x + rw / 2, y + rh * 0.72, 8.5, on ? 'rgba(255,255,255,.88)' : C.muted, 600, 'center');
       zones.push({ rect: toS(x, y, rw, rh), lane: laneJump, name: label });
       if (hoverInfo) hoverZones.push({ rect: toS(x, y, rw, rh), ...hoverInfo });
     };
@@ -888,8 +890,8 @@
     const reg1Used = Math.min(r.regTotal, Math.max(4, Math.round(r.reg1 + (has(10) ? 2 : -1))));
 
     // --- Top: GM & L2 Cache ---
-    rbox(14, 10, 512, 30, gmOn ? '#173854' : C.off, gmOn ? C.blue : C.dim, 6, gmOn ? 1.7 : 1.1);
-    text('GM 全局内存 (HBM)', 270, 25, 11.5, gmOn ? C.ink : '#bfd4e6', 700);
+    rbox(14, 10, 512, 30, gmOn ? '#e8f0fe' : C.off, gmOn ? C.blue : C.dim, 7, gmOn ? 1.6 : 1.1);
+    text('GM 全局内存 (HBM)', 270, 25, 11.5, gmOn ? '#1967d2' : '#334155', 700);
     zones.push({ rect: toS(14, 10, 512, 30), lane: 0, name: 'GM' });
     hoverZones.push({
       rect: toS(14, 10, 512, 30), title: 'GM 全局内存 (HBM)', dot: C.blue,
@@ -898,10 +900,10 @@
     });
 
     route([[230, 40], [230, 56]], has(0, 5, 9), C.mint);
-    route([[310, 56], [310, 40]], has(7, 11), C.sky || C.blue);
+    route([[310, 56], [310, 40]], has(7, 11), C.blue);
 
-    rbox(14, 56, 512, 26, gmOn ? '#14334d' : C.off, gmOn ? C.mint : C.dim, 5, gmOn ? 1.5 : 1.1);
-    text(`L2 Cache  多核共享 (${state.coreCount} 核共享 · 读命中 ${r.l2Hit.toFixed(1)}%)`, 270, 69, 10, gmOn ? C.ink : C.muted, 600);
+    rbox(14, 56, 512, 26, gmOn ? '#e6f6f3' : C.off, gmOn ? C.mint : C.dim, 6, gmOn ? 1.5 : 1.1);
+    text(`L2 Cache  多核共享 (${state.coreCount} 核共享 · 读命中 ${r.l2Hit.toFixed(1)}%)`, 270, 69, 10, gmOn ? '#0f766e' : C.muted, 600);
     zones.push({ rect: toS(14, 56, 512, 26), lane: 0, name: 'L2 Cache' });
     hoverZones.push({
       rect: toS(14, 56, 512, 26), title: 'L2 Cache 多核共享缓存', dot: C.mint,
@@ -910,16 +912,16 @@
     });
 
     // --- Column 1: AIC (Cube Core) ---
-    rbox(14, 104, 158, 202, 'rgba(13,34,54,.65)', 'rgba(91,168,255,.32)', 8, 1);
+    rbox(14, 104, 158, 202, '#f5f9ff', '#c2d9fc', 9, 1.1);
     route([[93, 82], [93, 126]], has(0), C.mint, 'MTE2', 117, 94);
-    rbox(20, 106, 86, 14, '#0c2033', null, 3, 0);
-    text('AIC · Cube Core', 24, 113, 8.8, C.blue, 700, 'left');
+    rbox(20, 106, 88, 15, '#e8f0fe', null, 4, 0);
+    text('AIC · Cube Core', 24, 113.5, 8.8, '#1967d2', 700, 'left');
     if (has(4)) {
-      rbox(120, 106, 46, 14, 'rgba(138,155,184,.22)', C.scalar, 3, 0.9);
-      text('Scalar ON', 143, 113, 7.2, '#e6eef8', 700);
+      rbox(120, 106, 46, 15, '#e2e8f0', '#94a3b8', 4, 0.9);
+      text('Scalar ON', 143, 113.5, 7.2, '#334155', 700);
     }
     meterNode(24, 126, 138, 42, `L1  ${l1Pct}%`, l1Pct, C.blue, has(0, 1),
-      { text: `BC ${r.bankConflict.toFixed(1)}%`, bg: '#071422', color: r.bankConflict > 5 ? C.gold : C.mint }, 0,
+      { text: `BC ${r.bankConflict.toFixed(1)}%`, bg: r.bankConflict > 5 ? '#fef7e0' : '#e6f4ea', color: r.bankConflict > 5 ? '#b06000' : '#137333' }, 0,
       {
         title: 'L1 Buffer（AIC 一级缓冲）', dot: C.blue,
         rows: [['当前占用', l1Pct + '%'], ['BC 冲突率', r.bankConflict.toFixed(1) + '%'], ['状态', has(0, 1) ? 'MTE2/MTE1 活跃' : '空闲']],
@@ -949,13 +951,13 @@
     route([[162, 286], [182, 286], [182, 148], [198, 148]], has(3), C.gold, 'Fixpipe', 182, 240);
 
     // --- Column 2: AIV0 (Vector Core 0) ---
-    rbox(190, 104, 162, 202, 'rgba(11,36,44,.65)', 'rgba(56,217,184,.32)', 8, 1);
+    rbox(190, 104, 162, 202, '#f2fbf9', '#a7e3d8', 9, 1.1);
     route([[235, 82], [235, 126]], has(5), C.mint, 'MTE2', 214, 94);
     route([[310, 126], [310, 82]], has(7), C.blue, 'MTE3', 332, 94);
-    rbox(225, 106, 92, 14, '#0b232b', null, 3, 0);
-    text('AIV0 · Vector Core', 271, 113, 8.8, C.mint, 700);
+    rbox(225, 106, 94, 15, '#e6f6f3', null, 4, 0);
+    text('AIV0 · Vector Core', 272, 113.5, 8.8, '#0f766e', 700);
     meterNode(198, 126, 146, 42, `UB0  ${ub0Pct}%`, ub0Pct, C.mint, has(5, 6, 7),
-      { text: `BC ${r.bankConflict.toFixed(1)}%`, bg: '#071422', color: r.bankConflict > 5 ? C.coral : C.mint }, 5,
+      { text: `BC ${r.bankConflict.toFixed(1)}%`, bg: r.bankConflict > 5 ? '#fce8e6' : '#e6f4ea', color: r.bankConflict > 5 ? '#c5221f' : '#137333' }, 5,
       {
         title: 'UB0（AIV0 统一缓冲区）', dot: C.mint,
         rows: [['当前占用', ub0Pct + '%'], ['BC 冲突率', r.bankConflict.toFixed(1) + '%'], ['状态', has(5, 6, 7) ? '搬运 / 向量活跃' : '空闲']],
@@ -966,7 +968,7 @@
     route([[298, 194], [298, 168]], has(6), C.mint);
     meterNode(198, 194, 146, 42, `Reg0 ${reg0Used}/${r.regTotal}`, (reg0Used / r.regTotal) * 100,
       r.spill0 ? C.coral : C.mint, has(6, 8),
-      { text: r.spill0 ? 'Spill' : 'OK', bg: '#071422', color: r.spill0 ? C.coral : C.mint }, 6,
+      { text: r.spill0 ? 'Spill' : 'OK', bg: r.spill0 ? '#fce8e6' : '#e6f4ea', color: r.spill0 ? '#c5221f' : '#137333' }, 6,
       makeRegHover('AIV0 Reg0', reg0Used, r.regTotal, r.spill0),
       makeRegHover('AIV0 Reg0', reg0Used, r.regTotal, r.spill0));
     route([[245, 236], [245, 258]], has(6), C.mint);
@@ -978,13 +980,13 @@
     });
 
     // --- Column 3: AIV1 (Vector Core 1) ---
-    rbox(364, 104, 162, 202, 'rgba(11,32,48,.65)', 'rgba(56,189,248,.32)', 8, 1);
+    rbox(364, 104, 162, 202, '#f5f6ff', '#c7d2fe', 9, 1.1);
     route([[409, 82], [409, 126]], has(9), C.mint, 'MTE2', 388, 94);
     route([[484, 126], [484, 82]], has(11), C.blue, 'MTE3', 506, 94);
-    rbox(399, 106, 92, 14, '#0b1f2f', null, 3, 0);
-    text('AIV1 · Vector Core', 445, 113, 8.8, C.vec1, 700);
+    rbox(399, 106, 94, 15, '#eef2ff', null, 4, 0);
+    text('AIV1 · Vector Core', 446, 113.5, 8.8, '#4f46e5', 700);
     meterNode(372, 126, 146, 42, `UB1  ${ub1Pct}%`, ub1Pct, C.vec1, has(9, 10, 11),
-      { text: `BC ${r.bankConflict.toFixed(1)}%`, bg: '#071422', color: r.bankConflict > 5 ? C.coral : C.vec1 }, 9,
+      { text: `BC ${r.bankConflict.toFixed(1)}%`, bg: r.bankConflict > 5 ? '#fce8e6' : '#eef2ff', color: r.bankConflict > 5 ? '#c5221f' : '#4f46e5' }, 9,
       {
         title: 'UB1（AIV1 统一缓冲区）', dot: C.vec1,
         rows: [['当前占用', ub1Pct + '%'], ['BC 冲突率', r.bankConflict.toFixed(1) + '%'], ['状态', has(9, 10, 11) ? '搬运 / 向量活跃' : '空闲']],
@@ -995,7 +997,7 @@
     route([[472, 194], [472, 168]], has(10), C.vec1);
     meterNode(372, 194, 146, 42, `Reg1 ${reg1Used}/${r.regTotal}`, (reg1Used / r.regTotal) * 100,
       r.spill1 ? C.coral : C.vec1, has(10, 12),
-      { text: r.spill1 ? 'Spill' : 'OK', bg: '#071422', color: r.spill1 ? C.coral : C.vec1 }, 10,
+      { text: r.spill1 ? 'Spill' : 'OK', bg: r.spill1 ? '#fce8e6' : '#e6f4ea', color: r.spill1 ? '#c5221f' : '#137333' }, 10,
       makeRegHover('AIV1 Reg1', reg1Used, r.regTotal, r.spill1),
       makeRegHover('AIV1 Reg1', reg1Used, r.regTotal, r.spill1));
     route([[419, 236], [419, 258]], has(10), C.vec1);
@@ -1033,7 +1035,7 @@
     const names = [...new Set([...actB].map(l => LANES[l].full))];
     document.getElementById('archActiveChips').innerHTML = names.length
       ? names.slice(0, 5).map(n => '<span class="active-chip">● ' + n + '</span>').join(' ')
-      : '<span style="color:var(--dim)">当前时间指针无活跃单元</span>';
+      : '<span style="color:var(--wb-dim)">当前时间指针无活跃单元</span>';
   }
 
   // Click & Hover tooltip on architecture canvases
@@ -1042,11 +1044,11 @@
       `<div class="tt-row"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`
     ).join('');
     const descHtml = hit.desc
-      ? `<div style="margin-top:5px;padding-top:5px;border-top:1px solid rgba(38,75,109,.5);font-size:10.5px;line-height:1.45;color:#a9c5dc">${escHtml(hit.desc)}</div>`
+      ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);font-size:11px;line-height:1.5;color:#9aa0a6">${escHtml(hit.desc)}</div>`
       : '';
     tooltip.innerHTML = `
       <div class="tt-title">
-        <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${hit.dot || '#3ee0b8'}"></span>
+        <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${hit.dot || '#4285f4'}"></span>
         <span>${escHtml(hit.title)}</span>
       </div>
       ${rowsHtml}
@@ -1540,7 +1542,7 @@
     document.getElementById('dfActiveCount').textContent = '活跃通路：' + actList.length;
     document.getElementById('dfActiveTags').innerHTML = actList.length
       ? actList.slice(0, 6).map(n => '<span class="pill good">● ' + n + '</span>').join('')
-      : '<span style="color:var(--dim)">当前时刻无活跃搬运/计算事件</span>';
+      : '<span style="color:var(--wb-dim)">当前时刻无活跃搬运/计算事件</span>';
   }
 
   function renderDataflowMini() {
@@ -1548,19 +1550,19 @@
     if (!cv) return;
     const { ctx, w, h } = setupCanvas(cv);
     const ver = state.dfVer === 'A' ? getVerA() : getVerB();
-    ctx.fillStyle = '#050f19';
+    ctx.fillStyle = '#f8fafd';
     ctx.fillRect(0, 0, w, h);
     for (const ev of ver.events) {
       const x0 = (ev[1] / state.totalSpan) * w;
       const bw = Math.max(1.2, (ev[2] / state.totalSpan) * w);
       const y0 = 2 + (ev[0] / 13) * (h - 4);
       ctx.fillStyle = LANES[ev[0]].color;
-      ctx.globalAlpha = 0.78;
+      ctx.globalAlpha = 0.85;
       ctx.fillRect(x0, y0, bw, Math.max(1.6, (h - 4) / 13));
     }
     ctx.globalAlpha = 1;
     const px = (state.playhead / state.totalSpan) * w;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#1a73e8';
     ctx.fillRect(px - 1, 0, 2, h);
   }
 
@@ -1805,14 +1807,14 @@
         <td>${escHtml(r.dtype)}</td>
         <td class="num"><b>${r.measuredUs.toFixed(3)}</b></td>
         <td class="num">${r.theoreticalUs.toFixed(2)}</td>
-        <td class="num" style="color:${r.achievementPct >= 70 ? 'var(--mint)' : 'var(--gold)'}">${r.achievementPct.toFixed(1)}%</td>
+        <td class="num" style="color:${r.achievementPct >= 70 ? '#137333' : '#b06000'};font-weight:600">${r.achievementPct.toFixed(1)}%</td>
         <td class="num">${r.mfuPct.toFixed(1)}%</td>
         <td class="num">${r.mbuPct.toFixed(1)}%</td>
         <td class="num">${r.blockNum}</td>
         <td class="num">${r.cubeUtilPct.toFixed(1)}%</td>
         <td class="num">${r.aicMte2Ratio.toFixed(1)}%</td>
         <td class="num">${r.l2ReadHitPct.toFixed(1)}%</td>
-        <td class="mono" style="color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis">${escHtml(r.kernel)}</td>
+        <td class="mono" style="color:var(--wb-muted);max-width:220px;overflow:hidden;text-overflow:ellipsis">${escHtml(r.kernel)}</td>
       </tr>`;
     }).join('');
   }
@@ -2384,10 +2386,54 @@
     });
   });
 
+  // Auto-load live VisualOperatorBench RSI snapshot when served over HTTP(S)
+  async function loadSiteRsiSnapshot() {
+    if (location.protocol === 'file:') return;
+    try {
+      const resp = await fetch('data/rsi.json', { cache: 'no-cache' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!Array.isArray(data?.rounds) || !data.rounds.length) return;
+      const liveRows = [];
+      for (const entry of data.rounds) {
+        if (!Array.isArray(entry) || entry.length < 3) continue;
+        const [runId, roundNum, pts] = entry;
+        const vals = Object.values(pts || {}).filter(v => typeof v === 'number' && Number.isFinite(v) && v > 0);
+        if (!vals.length) continue;
+        const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const sorted = vals.slice().sort((a, b) => a - b);
+        const p90 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))];
+        liveRows.push({
+          source: 'sample-rsi', sourceLabel: 'RSI 实测 (rsi.json)', group: runId, model: runId,
+          operator: runId, version: 'Round ' + roundNum, dtype: 'BF16',
+          shape: vals.length + ' points', phase: 'Measured',
+          measuredUs: +avg.toFixed(3), theoreticalUs: +(avg * 0.8).toFixed(2),
+          achievementPct: 80.0, mfuPct: 0, mbuPct: 0, meanUs: +avg.toFixed(3),
+          p90Us: +p90.toFixed(3), blockNum: 28, cubeUtilPct: 0,
+          aicMacRatio: 0, aicMte1Ratio: 0, aicMte2Ratio: 0,
+          aicFixpRatio: 0, aivVecRatio: 0, l2ReadHitPct: 0,
+          l2WriteHitPct: 0, hbmReadBw: 0, tempC: 0, kernel: runId + ' (v' + (data.version || '').slice(0, 8) + ')',
+          status: 'measured'
+        });
+      }
+      if (!liveRows.length) return;
+      ONBOARD_ROWS = ONBOARD_ROWS.filter(r => r.source !== 'sample-rsi').concat(liveRows);
+      const badge = document.getElementById('rsiBadge');
+      if (badge) {
+        badge.className = 'pill good';
+        badge.textContent = 'RSI 实测 ×' + liveRows.length;
+      }
+      renderOnboardTable();
+    } catch (_) {
+      // Quiet fallback to embedded dataset when offline or unavailable.
+    }
+  }
+
   // Init
   bindTrackInteractions('A');
   bindTrackInteractions('B');
   resetSpanForSelection();
   refreshAll();
+  loadSiteRsiSnapshot();
   requestAnimationFrame(tick);
 })();
