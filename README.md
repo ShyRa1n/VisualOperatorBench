@@ -185,3 +185,7 @@ python3 tools/export_static.py --output /tmp/vob-gh-pages
 ```
 
 将 `/tmp/vob-gh-pages` 覆盖到本仓库根目录（注意保留本仓库的 `README.md` 和 `scripts/`），运行校验后推送至 `main` 即可。
+
+## RSI Shape provenance
+
+The RSI MatMulV3 snapshot is being mapped to the upstream VisualOperatorBench source. See [Shape provenance and mapping](docs/rsi-shape-provenance.md) and [mapping policy](docs/rsi-shape-mapping.md). Existing RSI records remain unchanged until a row-level mapping is reviewed and frozen.
