@@ -36,7 +36,7 @@ const RsiOverlay=(()=>{
    if(busy||document.hidden||!online)return
    busy=true
    try{
-     const url=staticSite?'data/rsi.json':'/api/rsi?known='+encodeURIComponent(version)
+ const url=staticSite?(window.VOB_DATA_PATHS?.rsi||'data/rsi.json'):'/api/rsi?known='+encodeURIComponent(version)
      const response=await fetch(url,{cache:staticSite?'default':'no-store',signal:AbortSignal.timeout(8000)})
      if(staticSite&&response.status===404)return
      if(!response.ok)throw Error('RSI unavailable')

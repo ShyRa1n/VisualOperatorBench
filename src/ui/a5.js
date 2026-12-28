@@ -47,14 +47,7 @@ const A5=(()=>{
   box.value=opts.includes(selected)?selected:''
  }
  async function read(key){
-  if(window.A5_OFFLINE){
-   const bytes=Uint8Array.from(atob(A5_OFFLINE[key]),c=>c.charCodeAt(0))
-   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
-  }
-  if(!online)throw Error('请打开 client 中的离线分享版，或访问工作台服务')
-  const res=await fetch('data/a5/'+encodeURIComponent(key)+'.txt?v=20261228a')
-  if(!res.ok)throw Error('读取失败 '+res.status)
-  return res.json()
+   return VOBData.readA5(key)
  }
  function init(){
   el('Exit').onclick=showHeat
