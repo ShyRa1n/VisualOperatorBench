@@ -5,7 +5,7 @@
 
   const LANES = PipelineIR.LANES;
   const ARCH = ArchProfiles.SIMPLIFIED_DATAFLOW;
-  const TOP_PAD = 6, ROW_H = 22, GROUP_GAP = 7, BOT_PAD = 6;
+  const TOP_PAD = 4, ROW_H = 26, GROUP_GAP = 6, BOT_PAD = 4;
   const LANE_Y = LANES.map((_, i) => TOP_PAD + i * ROW_H + (i >= 6 ? GROUP_GAP : 0) + (i >= 10 ? GROUP_GAP : 0));
   const TRACK_H = LANE_Y[LANES.length - 1] + ROW_H + BOT_PAD;
 
@@ -134,7 +134,7 @@
     }
 
     /**
-     * Compute a tight timeline span with minimal trailing blank space (~1.5% margin).
+     * Compute an exact tight timeline span with zero trailing blank space.
      */
     function computeTightSpan() {
       const { projVerA: pA, projVerB: pB } = getProjectedVersions();
@@ -148,7 +148,7 @@
         const rawActive = host.state.pipeActiveVer === 'A' ? host.getVerA() : host.getVerB();
         activeEnd = rawActive.traceSpanUs || rawActive.formalUs || 10;
       }
-      return activeEnd * 1.015;
+      return activeEnd;
     }
 
     // -----------------------------------------------------------------------

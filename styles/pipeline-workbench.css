@@ -118,8 +118,8 @@
   padding:6px 11px;background:#fff;border-bottom:1px solid #eef1f5;font-size:11.5px;
 }
 .pipe-simple-slot-head .slot-meta{font:600 11px var(--font-mono);color:var(--wb-muted)}
-.pipe-simple-canvas-box{flex:1;min-height:495px;position:relative}
-.pipe-simple-stack.dual .pipe-simple-canvas-box{min-height:330px}
+.pipe-simple-canvas-box{flex:1;min-height:400px;position:relative}
+.pipe-simple-stack.dual .pipe-simple-canvas-box{min-height:310px}
 .pipe-simple-canvas-box canvas{width:100%;height:100%;display:block;cursor:pointer}
 
 .pipe-simple-delta{
@@ -197,7 +197,7 @@
 
 .pipe-footer{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:9px 14px;background:#fafbfd;font-size:12px;color:var(--wb-muted);margin-top:auto;
+  padding:8px 14px;background:#fafbfd;font-size:12px;color:var(--wb-muted);
 }
 
 /* BOTTOM: Per-Core Hardware Unit Columns + Pipeline Break Column + Agent Report */
