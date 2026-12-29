@@ -85,7 +85,6 @@
           <label class="layer-chip active"><input type="checkbox" data-layer="gm_io" checked />GM 访存</label>
           <label class="layer-chip active"><input type="checkbox" data-layer="intra_compute" checked />核内计算</label>
           <label class="layer-chip active"><input type="checkbox" data-layer="cross_core_fusion" checked />跨核直连(FixP→UB/L1)</label>
-          <label class="layer-chip active"><input type="checkbox" data-layer="scalar_sync" checked />标量与 SSBuf</label>
         </div>
         <div class="seg" id="coreModeSeg" title="视角聚焦模式">
           <button data-mode="full" class="active">1 AIC + 2 AIV</button>
@@ -121,12 +120,14 @@
       <!-- Center: Interactive AICORE Canvas with Tensor Identity, Data Volume & BankGroup -->
       <main class="core-arch-col">
         <div class="core-arch-legend">
+          <span class="legend-scale" title="所有片上存储（L1 / L0A / L0B / L0C / BT / FP / UB / REG）按 1 格 = 1 KB 严格等比绘制"><i class="scale-cell"></i><b>1 格 = 1 KB</b> (等比容量)</span>
+          <span class="legend-sep"></span>
           <span><i style="background:#e8f0fe;border:1px solid #1a73e8"></i>输入 A / Q</span>
           <span><i style="background:#e4f7fb;border:1px solid #129eaf"></i>权重 B / KV</span>
           <span><i style="background:#feefe3;border:1px solid #e8710a"></i>累加 L0C</span>
-          <span><i style="background:#f3e8fd;border:1px solid #9334e6"></i>中间态 (UB/SFU)</span>
+          <span><i style="background:#f3e8fd;border:1px solid #9334e6"></i>中间态 (UB)</span>
           <span><i style="background:#e6f4ea;border:1px solid #1e8e3e"></i>输出 Out</span>
-          <span><i style="background:#fef7e0;border:1px solid #f9ab00"></i>BankGroup (有则标出)</span>
+          <span><i class="scale-split"></i>Ping / Pong 分区</span>
         </div>
         <div class="core-arch-canvas-box">
           <canvas id="coreArchCanvas"></canvas>
@@ -163,12 +164,15 @@
         <button id="coreStepBackBtn" title="后退 50 cycles">-50c</button>
         <button id="coreStepFwdBtn" title="前进 50 cycles">+50c</button>
         <button id="coreNextStallBtn" class="warn-btn" title="跳转至下一个同步阻塞 / 空泡时刻">⚡ 下一阻塞</button>
-        <select id="coreSpeedSelect" title="播放倍速">
+        <select id="coreSpeedSelect" title="播放倍速（支持超慢速逐拍观察）">
+          <option value="0.02">0.02× (极慢)</option>
+          <option value="0.05">0.05×</option>
           <option value="0.1">0.1×</option>
           <option value="0.25" selected>0.25×</option>
           <option value="0.5">0.5×</option>
           <option value="1">1×</option>
           <option value="2">2×</option>
+          <option value="5">5× (快进)</option>
         </select>
       </div>
       <div class="core-mini-wrap"><canvas id="coreMiniCanvas"></canvas></div>

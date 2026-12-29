@@ -51,11 +51,23 @@
 /* Center Column: Interactive AICORE Canvas */
 .core-arch-col{display:flex;flex-direction:column;background:var(--wb-surface2);min-width:0}
 .core-arch-legend{
-  display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;
+  display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
   padding:6px 10px;border-bottom:1px solid var(--wb-line);background:#fff;font-size:11.5px;color:var(--wb-text2);
 }
 .core-arch-legend span{display:inline-flex;align-items:center;gap:5px}
 .core-arch-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.core-arch-legend .legend-scale{
+  background:#f8fafc;border:1px solid #94a3b8;border-radius:5px;padding:1px 7px;color:#1e293b;font-family:var(--font-mono);font-size:11px;
+}
+.core-arch-legend .scale-cell{
+  width:10px;height:10px;background:#ffffff;border:1px solid #94a3b8;border-radius:1px;
+}
+.core-arch-legend .scale-split{
+  width:14px;height:0;border-top:1.5px dashed #2563eb;border-radius:0;
+}
+.core-arch-legend .legend-sep{
+  width:1px;height:14px;background:var(--wb-line2);
+}
 .core-arch-canvas-box{flex:1;min-height:600px;position:relative}
 .core-arch-canvas-box canvas{width:100%;height:100%;display:block;cursor:pointer}
 

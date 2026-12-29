@@ -3,6 +3,8 @@
 
   const store = WorkbenchStore.createStore({ pageKind: 'core' });
   const state = store.state;
+  // Disable scalar/SSBuf overlay on Core Workbench for clean datapath-focused view
+  state.coreLayers.scalar_sync = false;
 
   function updatePlayButtons() {
     const btn = document.getElementById('corePlayBtn');
@@ -121,7 +123,11 @@
       coreView.renderFrame();
     };
     document.getElementById('coreNextStallBtn').onclick = jumpToNextStall;
-    document.getElementById('coreSpeedSelect').onchange = (e) => { state.speed = Number(e.target.value); };
+    const speedSel = document.getElementById('coreSpeedSelect');
+    if (speedSel) {
+      state.speed = Number(speedSel.value) || 0.25;
+      speedSel.onchange = (e) => { state.speed = Number(e.target.value); };
+    }
 
     document.getElementById('openMapperBtn').onclick = () => mapperModal.open();
     document.getElementById('importBtn').onclick = () => document.getElementById('importInput').click();
@@ -141,15 +147,22 @@
     window.addEventListener('resize', () => coreView.renderFrame());
   }
 
-  // Zero-jitter 60fps Canvas-only animation loop
+  // Zero-jitter 60fps Canvas-only animation loop with event-density-aware slow-motion pacing
   let lastTs = performance.now();
   function tick(now) {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
-    state.animPhase += dt * 1.4;
+    const speedNorm = Math.max(0.02, Number(state.speed || 0.25));
+    // Keep visual pulses calm at ultra-slow speeds so micro-steps are easy to inspect
+    state.animPhase += dt * (0.35 + 0.85 * Math.min(1.5, speedNorm));
     if (state.playing) {
+      const ver = state.coreVer === 'A' ? store.getVerA() : store.getVerB();
+      const evCount = Math.max(1, (ver && ver.events ? ver.events.length : 20));
       const span = Math.max(1, state.totalSpan);
-      state.playhead += dt * (span / 14) * state.speed;
+      // Base 1x duration scales with instruction count (~30s for small traces, ~220s for 400+ event traces)
+      // so 0.1x / 0.05x / 0.02x deliver true watchable slow motion instead of flashing past.
+      const baseDurationSec = Math.max(36, Math.min(240, evCount * 0.65));
+      state.playhead += dt * (span / baseDurationSec) * speedNorm;
       if (state.playhead > state.totalSpan) state.playhead = 0;
     }
     coreView.renderFrame();
