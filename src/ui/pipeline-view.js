@@ -113,6 +113,19 @@
     let coreGridCollapsed = false;
     let allCoreAlertsCache = [];
     let lastAgentReportText = '';
+    let lastLiveAlertKey = '';
+    let lastCoreTileLiveKey = '';
+    let coreTileRefs = [];
+    let coreTileMeta = { maxCycles: 1, maxSpanUs: 1, activeCount: 0, list: [] };
+    let lastAlertWinSig = '';
+    let winAlertTimer = null;
+    let hoveredTrackInfo = null; // { trackKey, tUs, laneId, ev } when hovering above timeline
+
+    const LANE_TO_HW_UNITS = {
+      0: ['MTE'], 1: ['MTE', 'CUBE'], 2: ['CUBE'], 3: ['CUBE', 'UB'], 4: ['CUBE', 'MTE'], 5: ['SCALAR'],
+      6: ['MTE', 'UB'], 7: ['VECTOR', 'UB'], 8: ['MTE', 'UB'], 9: ['SCALAR'],
+      10: ['MTE', 'UB'], 11: ['VECTOR', 'UB'], 12: ['MTE', 'UB'], 13: ['SCALAR']
+    };
 
     function fmtCycles(c) {
       if (c >= 1e6) return (c / 1e6).toFixed(2) + 'M';
@@ -161,11 +174,14 @@
       const state = host.state;
       const { projVerA: pA, projVerB: pB } = getProjectedVersions();
       const range = state.rangeSelection;
+      const isZoomWindow = !range && state.totalSpan > 0 && (state.viewEnd - state.viewStart) < state.totalSpan * 0.992;
+      const activeWinStart = range ? range[0] : (isZoomWindow ? state.viewStart : null);
+      const activeWinEnd = range ? range[1] : (isZoomWindow ? state.viewEnd : null);
       const winOpts = {
         coreCount: 32, // Standardized 32-core horizontal layout
         selectedCore: state.selectedCore,
-        winStart: range ? range[0] : null,
-        winEnd: range ? range[1] : null
+        winStart: activeWinStart,
+        winEnd: activeWinEnd
       };
 
       // Global multi-core analysis uses full version core cycles; per-core lane stats use projected core
@@ -225,6 +241,31 @@
       allCoreAlertsCache = coreViewMode === 'A' ? coresA : coresB;
 
       renderCoreTileGrid(coresB, coresA, c.criticalCoreId, state.selectedCore);
+      renderAlertsPanel(globA, globB, coresA, coresB, activeWinStart, activeWinEnd);
+    }
+
+    function renderAlertsPanel(globA, globB, coresA, coresB, winStart, winEnd) {
+      const state = host.state;
+      const pA = projVerA;
+      const pB = projVerB;
+      if (!pA || !pB) return;
+      const coreLabel = 'core' + String(state.selectedCore).padStart(2, '0');
+      const winOpts = { coreCount: 32, selectedCore: state.selectedCore, winStart, winEnd };
+      const anA = PipelineIR.analyzeVersion(pA, winOpts);
+      const anB = PipelineIR.analyzeVersion(pB, winOpts);
+      cachedAnA = anA;
+      cachedAnB = anB;
+
+      // Update window tag inside live strip
+      const winTag = document.getElementById('alertWindowTag');
+      if (winTag) {
+        if (winStart != null && winEnd != null) {
+          winTag.textContent = `视窗联动 ${fmtTime(winStart)} — ${fmtTime(winEnd)}`;
+        } else {
+          winTag.textContent = `全局视窗 0.00 — ${fmtTime(state.totalSpan)}`;
+        }
+      }
+      lastAlertWinSig = `${winStart == null ? '' : winStart.toFixed(3)}|${winEnd == null ? '' : winEnd.toFixed(3)}|${state.selectedCore}|${state.pipeActiveVer}|${alertVerOverride || ''}`;
 
       // Bottom Per-Core Hardware Unit Columns + Pipeline Alerts + Agent Diagnostic Text
       const ds = host.getDS();
@@ -232,9 +273,8 @@
       const effectiveAlertMode = alertVerOverride || (isDualCompare() ? 'AB' : state.pipeActiveVer);
       const isAbAlerts = effectiveAlertMode === 'AB' && host.state.verA !== host.state.verB;
 
-      const alertsA = PipelineIR.diagnoseCoreHardwareAlerts(cachedAnA, globA, pA, state.selectedCore);
-      const alertsB = PipelineIR.diagnoseCoreHardwareAlerts(cachedAnB, globB, pB, state.selectedCore);
-      const activeProjVer = effectiveAlertMode === 'A' ? pA : pB;
+      const alertsA = PipelineIR.diagnoseCoreHardwareAlerts(anA, globA, pA, state.selectedCore);
+      const alertsB = PipelineIR.diagnoseCoreHardwareAlerts(anB, globB, pB, state.selectedCore);
       const selectedAlerts = effectiveAlertMode === 'A' ? alertsA : alertsB;
       const hwAlerts = selectedAlerts.filter(a => a.category === 'hardware');
       const pipeAlerts = selectedAlerts.filter(a => a.category === 'pipeline');
@@ -352,9 +392,10 @@
             const cidIdx = clickLookup.push(a) - 1;
             const dTag = diffTagFn ? diffTagFn(a) : '';
             return `
-              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击聚焦关联硬件泳道">
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="${escHtml(unitKey)}" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-alert-title="${escHtml(a.title)}" title="点击聚焦关联硬件泳道">
                 <div class="alert-top">
                   <span class="alert-idx">告警${idx + 1}</span>
+                  <span class="alert-live-pill">▶ 命中</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
@@ -365,7 +406,7 @@
             `;
           }).join('');
           cols.push(`
-            <div class="alert-unit-col hw ${stCls}">
+            <div class="alert-unit-col hw ${stCls}" data-hw-unit="${escHtml(unitKey)}">
               <div class="alert-col-head hw ${stCls}">
                 <div>
                   <div>${escHtml(meta.title)}</div>
@@ -387,10 +428,13 @@
             const isBreak = a.id && a.id.startsWith('pipe.break.');
             const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
             const dTag = diffTagFn ? diffTagFn(a) : '';
+            const bStart = a.breakStartUs != null ? a.breakStartUs.toFixed(4) : '';
+            const bEnd = a.breakEndUs != null ? a.breakEndUs.toFixed(4) : '';
             return `
-              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="PIPELINE" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-break-start="${bStart}" data-break-end="${bEnd}" data-alert-title="${escHtml(a.title)}" title="点击跳转至流水断连时刻或木桶核">
                 <div class="alert-top">
                   <span class="alert-idx">${prefix}</span>
+                  <span class="alert-live-pill">▶ 断连中</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
@@ -401,7 +445,7 @@
             `;
           }).join('');
           cols.push(`
-            <div class="alert-unit-col pipe ${pipeStCls}">
+            <div class="alert-unit-col pipe ${pipeStCls}" data-hw-unit="PIPELINE">
               <div class="alert-col-head pipe ${pipeStCls}">
                 <div>
                   <div>流水告警</div>
@@ -555,9 +599,29 @@
       if (!grid) return;
       const isDiff = coreViewMode === 'diff';
       const activeList = coreViewMode === 'A' ? coresA : coresB;
+      const maxCycles = Math.max(1, ...activeList.map(x => x.cycles || 0));
+      const rawActive = coreViewMode === 'A' ? host.getVerA() : host.getVerB();
+      const maxSpanUs = Math.max(0.01, (rawActive && rawActive.traceSpanUs) || host.state.totalSpan || 1);
+      const activeCount = activeList.filter(x => !x.isIdle).length;
+
+      coreTileMeta = {
+        maxCycles,
+        maxSpanUs,
+        activeCount,
+        list: activeList.map(x => ({
+          isIdle: x.isIdle,
+          cycles: x.cycles || 0,
+          lenPct: x.isIdle ? 0 : Math.max(8, Math.min(100, ((x.cycles || 0) / maxCycles) * 100)),
+          endUs: x.isIdle ? 0 : maxSpanUs * ((x.cycles || 0) / maxCycles),
+          aicPct: x.aicPct || 0,
+          v0Pct: x.v0Pct || 0,
+          v1Pct: x.v1Pct || 0
+        }))
+      };
 
       grid.innerHTML = Array.from({ length: 32 }, (_, i) => {
         const cur = activeList[i];
+        const meta = coreTileMeta.list[i];
         const a = coresA[i];
         const b = coresB[i];
         const code = 'C' + String(i).padStart(2, '0');
@@ -594,34 +658,59 @@
           isSel ? 'selected' : ''
         ].filter(Boolean).join(' ');
         const firstAlert = cur.alerts[0] ? cur.alerts[0].title : '';
-        const tip = `${code} · ${cur.cycles.toLocaleString()} cycles · AIC ${cur.aicPct.toFixed(1)}% / V0 ${cur.v0Pct.toFixed(1)}% / V1 ${cur.v1Pct.toFixed(1)}%${firstAlert ? ' · ' + firstAlert : ''}`;
+        const tip = `${code} · ${cur.cycles.toLocaleString()} cycles (${meta.lenPct.toFixed(0)}% 相对时长) · AIC ${cur.aicPct.toFixed(1)}% / V0 ${cur.v0Pct.toFixed(1)}% / V1 ${cur.v1Pct.toFixed(1)}%${firstAlert ? ' · ' + firstAlert : ''}`;
+
+        const mkBar = (kind, barPct, role) => !isDiff && !cur.isIdle
+          ? `<div class="ct-bar ${kind}"><i class="ct-bar-full" style="width:${barPct.toFixed(1)}%"></i><i class="ct-bar-live" data-role="${role}" style="width:${barPct.toFixed(1)}%"></i></div>`
+          : `<div class="ct-bar ${kind}"><i style="width:${barPct.toFixed(1)}%"></i></div>`;
 
         return `
           <button type="button" class="${cls}" data-core="${i}" title="${escHtml(tip)}">
-            <div class="ct-left">
-              <div class="ct-top">
-                <span class="ct-id">${code}<i class="ct-dot ${cur.severity}"></i></span>
-                <span class="ct-aic-lbl">AIC</span>
+            <div class="ct-cols">
+              <div class="ct-left">
+                <div class="ct-top">
+                  <span class="ct-id">${code}<i class="ct-dot ${cur.severity}"></i></span>
+                  <span class="ct-aic-lbl">AIC</span>
+                </div>
+                <div class="ct-aic-val ${aicCls}" data-role="aic-val">${aicTxt}</div>
+                ${mkBar('aic', aicBar, 'aic-bar')}
               </div>
-              <div class="ct-aic-val ${aicCls}">${aicTxt}</div>
-              <div class="ct-bar aic"><i style="width:${aicBar.toFixed(1)}%"></i></div>
+              <div class="ct-right">
+                <div class="ct-vrow">
+                  <div class="ct-vtop"><span class="ct-vlbl v0">V0</span><span class="ct-vval ${v0Cls}" data-role="v0-val">${v0Txt}</span></div>
+                  ${mkBar('v0', v0Bar, 'v0-bar')}
+                </div>
+                <div class="ct-vrow">
+                  <div class="ct-vtop"><span class="ct-vlbl v1">V1</span><span class="ct-vval ${v1Cls}" data-role="v1-val">${v1Txt}</span></div>
+                  ${mkBar('v1', v1Bar, 'v1-bar')}
+                </div>
+              </div>
             </div>
-            <div class="ct-right">
-              <div class="ct-vrow">
-                <div class="ct-vtop"><span class="ct-vlbl v0">V0</span><span class="ct-vval ${v0Cls}">${v0Txt}</span></div>
-                <div class="ct-bar v0"><i style="width:${v0Bar.toFixed(1)}%"></i></div>
-              </div>
-              <div class="ct-vrow">
-                <div class="ct-vtop"><span class="ct-vlbl v1">V1</span><span class="ct-vval ${v1Cls}">${v1Txt}</span></div>
-                <div class="ct-bar v1"><i style="width:${v1Bar.toFixed(1)}%"></i></div>
+            <div class="ct-exec-row">
+              <span class="ct-state ${cur.isIdle ? 'idle' : 'working'}" data-role="state">${cur.isIdle ? 'IDLE' : 'WORK'}</span>
+              <div class="ct-exec-track" title="相对执行时长 ${meta.lenPct.toFixed(0)}% (相对于最慢核)">
+                <i class="ct-exec-cap" style="width:${meta.lenPct.toFixed(1)}%"></i>
+                <i class="ct-exec-live" data-role="exec-bar" style="width:${meta.lenPct.toFixed(1)}%"></i>
               </div>
             </div>
           </button>
         `;
       }).join('');
 
-      grid.querySelectorAll('[data-core]').forEach(btn => {
+      lastCoreTileLiveKey = '';
+      coreTileRefs = Array.from(grid.querySelectorAll('[data-core]')).map((btn) => {
         btn.onclick = () => host.selectCore(Number(btn.dataset.core));
+        return {
+          el: btn,
+          aicVal: btn.querySelector('[data-role="aic-val"]'),
+          v0Val: btn.querySelector('[data-role="v0-val"]'),
+          v1Val: btn.querySelector('[data-role="v1-val"]'),
+          aicBar: btn.querySelector('[data-role="aic-bar"]'),
+          v0Bar: btn.querySelector('[data-role="v0-bar"]'),
+          v1Bar: btn.querySelector('[data-role="v1-bar"]'),
+          stateEl: btn.querySelector('[data-role="state"]'),
+          execBar: btn.querySelector('[data-role="exec-bar"]')
+        };
       });
     }
 
@@ -762,6 +851,7 @@
       }
 
       lastChipKey = '';
+      lastLiveAlertKey = '';
       renderFrame();
     }
 
@@ -789,70 +879,90 @@
       ctx.translate(offX, offY);
       ctx.scale(sc, sc);
 
-      // 1. Subcore Enclosures: AIC, AIV1, AIV2 (explicitly separated!)
+      // 1. Subcore Enclosures: Crisp Google Material 3 Cards (AIC, AIV1, AIV2)
       for (const scBox of ARCH.subcores) {
         const [x, y, bw, bh] = scBox.rect;
         ctx.save();
         ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#dadce0';
-        ctx.lineWidth = 1.3;
-        drawRoundRect(ctx, x, y, bw, bh, 10);
+        ctx.strokeStyle = '#dfe3e8';
+        ctx.lineWidth = 1.2;
+        drawRoundRect(ctx, x, y, bw, bh, 12);
         ctx.fill(); ctx.stroke();
+
+        // Subtle top header band inside enclosure
+        ctx.save();
+        drawRoundRect(ctx, x + 0.6, y + 0.6, bw - 1.2, 24, 11);
+        ctx.fillStyle = '#f8fafd';
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#eef1f5';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x + 1, y + 25); ctx.lineTo(x + bw - 1, y + 25); ctx.stroke();
+
+        // Accent dot + crisp title
         ctx.fillStyle = scBox.accent;
-        ctx.font = '700 10.5px "Google Sans", "Segoe UI Variable Text", sans-serif';
+        ctx.beginPath(); ctx.arc(x + 12, y + 13, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#202124';
+        ctx.font = '600 10.5px "Google Sans", "Segoe UI Variable Text", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(scBox.label, x + 10, y + 14);
+        ctx.fillText(scBox.label, x + 21, y + 16.5);
         ctx.restore();
       }
 
-      // 2. Datapaths (GM / On-Chip / Compute / Cross-Core Fusion FixP->UB1/2 & UB1/2<->L1 / SSBuf)
+      // 2. Datapaths: Crisp PCB-style orthogonal buses (zero muddy glow!)
       for (const edge of ARCH.edges) {
         const pct = Math.max(...edge.lanes.map(l => an.laneUtilPct[l] || 0));
         const isLive = edge.lanes.some(l => activeLaneSet.has(l));
         const isFocused = edge.lanes.includes(state.focusedLane);
-        const baseW = edge.group === 'sync' ? 1.3 : (1.4 + Math.min(2.8, (pct / 100) * 3.0));
+        const lineW = isLive || isFocused ? 2.1 : (edge.group === 'sync' ? 1.15 : 1.35);
 
         ctx.save();
-        ctx.globalAlpha = isLive || isFocused ? 0.96 : (pct > 1 ? 0.56 : 0.24);
-        if (isLive) { ctx.shadowColor = edge.color; ctx.shadowBlur = 7; }
-        drawPolylineArrow(ctx, edge.points, edge.color, isLive ? baseW + 1.2 : baseW, isLive ? 7.5 : 5.5, edge.bidirectional);
+        ctx.globalAlpha = isLive || isFocused ? 0.95 : (pct > 1 ? 0.42 : 0.22);
+        if (edge.group === 'sync' && !isLive) ctx.setLineDash([3, 3]);
+        drawPolylineArrow(ctx, edge.points, isLive || isFocused ? edge.color : '#80868b', lineW, isLive ? 6.5 : 5, edge.bidirectional);
+        ctx.setLineDash([]);
 
+        // Clean traveling data beads on active buses
         if (isLive) {
-          const pt = samplePolyline(edge.points, (state.animPhase * 0.85) % 1);
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = edge.color;
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          for (const offset of [0, 0.5]) {
+            const pt = samplePolyline(edge.points, (state.animPhase * 0.72 + offset) % 1);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = edge.color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
         }
 
         if (edge.label) {
-          const mid = samplePolyline(edge.points, 0.5);
-          ctx.shadowBlur = 0;
+          const lx = edge.labelPos ? edge.labelPos[0] : samplePolyline(edge.points, 0.5).x;
+          const ly = edge.labelPos ? edge.labelPos[1] : samplePolyline(edge.points, 0.5).y;
           ctx.globalAlpha = 1;
           ctx.font = (isLive ? '700 ' : '600 ') + '8.5px "Roboto Mono", monospace';
           ctx.textAlign = 'center';
-          const txt = isLive || pct > 1 ? `${edge.label} ${pct.toFixed(0)}%` : edge.label;
-          const tw = ctx.measureText(txt).width + 6;
-          ctx.fillStyle = 'rgba(255,255,255,0.88)';
-          drawRoundRect(ctx, mid.x - tw / 2, mid.y - 6.5, tw, 12, 3);
-          ctx.fill();
+          const txt = edge.label;
+          const tw = ctx.measureText(txt).width + 8;
+          ctx.fillStyle = isLive ? '#ffffff' : 'rgba(248,250,253,0.92)';
+          ctx.strokeStyle = isLive ? edge.color : '#e0e3e7';
+          ctx.lineWidth = isLive ? 1 : 0.7;
+          drawRoundRect(ctx, lx - tw / 2, ly - 6.5, tw, 13, 4);
+          ctx.fill(); ctx.stroke();
           ctx.fillStyle = isLive ? edge.color : '#5f6368';
-          ctx.fillText(txt, mid.x, mid.y + 2.5);
+          ctx.fillText(txt, lx, ly + 3);
         }
         ctx.restore();
       }
 
-      // 3. Detailed Hardware Units
+      // 3. Hardware Units: Clean Material 3 Tonal Cards (NO fuzzy neon shadowBlur!)
       const hits = [];
-      const fills = {
-        gm:      ['#e4f7fb', '#007b83', '#004d52'],
-        buffer:  ['#fef7e0', '#e37400', '#7c3f00'],
-        compute: ['#e6f4ea', '#1e8e3e', '#0d652d'],
-        fixp:    ['#fce8e6', '#d93025', '#a50e0e'],
-        vector:  ['#ede7f6', '#5e35b1', '#311b92'],
-        scalar:  ['#f1f3f4', '#5f6368', '#3c4043'],
-        sync:    ['#a50e0e', '#7f1d1d', '#ffffff']
+      const palette = {
+        gm:      { idleBg: '#f1f8f9', liveBg: '#e4f7fb', accent: '#007b83', fg: '#004d52' },
+        buffer:  { idleBg: '#ffffff', liveBg: '#fef7e0', accent: '#e37400', fg: '#3c4043', liveFg: '#7c3f00' },
+        compute: { idleBg: '#ffffff', liveBg: '#e6f4ea', accent: '#1e8e3e', fg: '#202124', liveFg: '#0d652d' },
+        fixp:    { idleBg: '#ffffff', liveBg: '#fce8e6', accent: '#d93025', fg: '#3c4043', liveFg: '#a50e0e' },
+        vector:  { idleBg: '#ffffff', liveBg: '#ede7f6', accent: '#5e35b1', fg: '#202124', liveFg: '#311b92' },
+        scalar:  { idleBg: '#f8f9fa', liveBg: '#e8f0fe', accent: '#1a73e8', fg: '#3c4043', liveFg: '#174ea6' },
+        sync:    { idleBg: '#b91c1c', liveBg: '#d93025', accent: '#991b1b', fg: '#ffffff', liveFg: '#ffffff' }
       };
 
       for (const node of ARCH.nodes) {
@@ -860,44 +970,53 @@
         const pct = Math.max(...node.lanes.map(l => an.laneUtilPct[l] || 0));
         const isLive = node.lanes.some(l => activeLaneSet.has(l));
         const isFocused = node.lanes.includes(state.focusedLane);
-        const [bg, stroke, fg] = fills[node.kind] || fills.scalar;
+        const pal = palette[node.kind] || palette.scalar;
+        const highlighted = isLive || isFocused;
 
         ctx.save();
-        if (isLive) { ctx.shadowColor = stroke; ctx.shadowBlur = 9; }
-        ctx.fillStyle = bg;
-        ctx.strokeStyle = isLive || isFocused ? stroke : '#bdc1c6';
-        ctx.lineWidth = isLive || isFocused ? 2 : 1.1;
-        drawRoundRect(ctx, x, y, nw, nh, 6);
+        // Subtle crisp elevation shadow (Google M3 style, zero neon haze)
+        ctx.shadowColor = highlighted ? 'rgba(60,64,67,0.16)' : 'rgba(60,64,67,0.06)';
+        ctx.shadowBlur = highlighted ? 5 : 2;
+        ctx.shadowOffsetY = highlighted ? 2 : 1;
+        ctx.fillStyle = highlighted ? pal.liveBg : pal.idleBg;
+        ctx.strokeStyle = highlighted ? pal.accent : (node.kind === 'gm' ? '#a1d8de' : '#d8dde4');
+        ctx.lineWidth = highlighted ? 1.8 : 1;
+        drawRoundRect(ctx, x, y, nw, nh, 8);
         ctx.fill(); ctx.stroke();
         ctx.restore();
 
-        // Utilization strip inside bottom of tall/wide units
+        // Crisp top-right live pulse dot on active units
+        if (isLive && node.kind !== 'gm' && node.kind !== 'sync') {
+          ctx.fillStyle = pal.accent;
+          ctx.beginPath(); ctx.arc(x + nw - 6.5, y + 6.5, 2.7, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Clean utilization progress strip inside bottom of roomy units
         if (nh >= 34 && nw >= 54 && node.kind !== 'gm' && node.kind !== 'sync') {
-          const bw = nw - 10;
-          ctx.fillStyle = 'rgba(32,33,36,0.08)';
-          drawRoundRect(ctx, x + 5, y + nh - 7, bw, 3.5, 2);
+          const bw = nw - 14;
+          ctx.fillStyle = 'rgba(32,33,36,0.07)';
+          drawRoundRect(ctx, x + 7, y + nh - 7, bw, 3.2, 2);
           ctx.fill();
-          ctx.fillStyle = stroke;
-          drawRoundRect(ctx, x + 5, y + nh - 7, bw * Math.min(1, pct / 100), 3.5, 2);
+          ctx.fillStyle = pal.accent;
+          drawRoundRect(ctx, x + 7, y + nh - 7, bw * Math.min(1, pct / 100), 3.2, 2);
           ctx.fill();
         }
 
-        ctx.fillStyle = fg;
+        ctx.fillStyle = highlighted ? (pal.liveFg || pal.fg) : pal.fg;
         ctx.textAlign = 'center';
-        ctx.font = (nh < 30 ? '700 9.5px' : '700 10.5px') + ' "Google Sans", "Segoe UI Variable Text", sans-serif';
-        const cy = node.id === 'GM' ? y + nh / 2 : (y + (nh >= 50 ? nh * 0.40 : nh * 0.50));
+        ctx.font = (nh < 28 ? '600 9.5px' : '700 10.5px') + ' "Google Sans", "Segoe UI Variable Text", sans-serif';
+        const cy = node.id === 'GM' ? y + nh / 2 - 4 : (y + (nh >= 68 ? nh * 0.37 : (nh >= 34 ? nh * 0.44 : nh * 0.62)));
         ctx.fillText(node.label, x + nw / 2, cy);
 
-        if (node.sub && nh >= 32) {
-          ctx.font = '500 8px "Roboto Mono", monospace';
-          ctx.globalAlpha = node.kind === 'sync' ? 0.92 : 0.78;
-          ctx.fillText(node.sub, x + nw / 2, cy + 11, nw - 6);
-          ctx.globalAlpha = 1;
+        if (node.sub && nh >= 34) {
+          ctx.fillStyle = node.kind === 'sync' ? 'rgba(255,255,255,0.9)' : '#5f6368';
+          ctx.font = '500 8.2px "Roboto Mono", monospace';
+          ctx.fillText(node.sub, x + nw / 2, cy + 12, nw - 10);
         }
-        if (nh >= 64 && node.id !== 'GM') {
-          ctx.fillStyle = stroke;
-          ctx.font = '700 9.5px "Roboto Mono", monospace';
-          ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, cy + 24);
+        if (nh >= 68 && node.id !== 'GM') {
+          ctx.fillStyle = pal.accent;
+          ctx.font = '700 10px "Roboto Mono", monospace';
+          ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, cy + 27);
         }
 
         hits.push({ node, pct, x: offX + x * sc, y: offY + y * sc, w: nw * sc, h: nh * sc });
@@ -1122,6 +1241,236 @@
       }
     }
 
+    function scheduleWindowAlertRefresh() {
+      const state = host.state;
+      if (state.rangeSelection) return;
+      const isZoomWin = state.totalSpan > 0 && (state.viewEnd - state.viewStart) < state.totalSpan * 0.992;
+      const ws = isZoomWin ? state.viewStart : null;
+      const we = isZoomWin ? state.viewEnd : null;
+      const sig = `${ws == null ? '' : ws.toFixed(3)}|${we == null ? '' : we.toFixed(3)}|${state.selectedCore}|${state.pipeActiveVer}|${alertVerOverride || ''}`;
+      if (sig === lastAlertWinSig) return;
+      if (winAlertTimer) clearTimeout(winAlertTimer);
+      winAlertTimer = setTimeout(() => {
+        winAlertTimer = null;
+        const rawVerA = host.getVerA();
+        const rawVerB = host.getVerB();
+        const globA = PipelineIR.analyzeVersion(rawVerA, { coreCount: 32, selectedCore: state.selectedCore });
+        const globB = PipelineIR.analyzeVersion(rawVerB, { coreCount: 32, selectedCore: state.selectedCore });
+        const coresA = PipelineIR.diagnoseAllCoresAlerts(rawVerA, globA, state.coreCount);
+        const coresB = PipelineIR.diagnoseAllCoresAlerts(rawVerB, globB, state.coreCount);
+        renderAlertsPanel(globA, globB, coresA, coresB, ws, we);
+        lastLiveAlertKey = '';
+      }, 110);
+    }
+
+    function syncLiveAlertsAtPlayhead(mainSnap) {
+      const state = host.state;
+      const useHover = !state.playing && hoveredTrackInfo && hoveredTrackInfo.tUs != null;
+      const t = useHover ? hoveredTrackInfo.tUs : state.playhead;
+
+      const timeEl = document.getElementById('alertLiveTime');
+      if (timeEl) timeEl.textContent = (useHover ? '悬停 ' : 't = ') + fmtTime(t);
+
+      const activeUnits = new Set();
+      const activeOps = [];
+      if (useHover && hoveredTrackInfo.laneId >= 0) {
+        for (const u of (LANE_TO_HW_UNITS[hoveredTrackInfo.laneId] || [])) activeUnits.add(u);
+        if (hoveredTrackInfo.ev) {
+          activeOps.push(`${LANES[hoveredTrackInfo.laneId].full} · ${hoveredTrackInfo.ev.opcode}`);
+        } else {
+          activeOps.push(`${LANES[hoveredTrackInfo.laneId].full} (空隙)`);
+        }
+      } else if (mainSnap && mainSnap.active) {
+        for (const ev of mainSnap.active) {
+          for (const u of (LANE_TO_HW_UNITS[ev.laneId] || [])) activeUnits.add(u);
+          if (activeOps.length < 3) activeOps.push(`${LANES[ev.laneId].subcore}.${LANES[ev.laneId].short}`);
+        }
+      }
+
+      const colsEl = document.getElementById('coreAlertColumns');
+      if (!colsEl || colsEl.hidden) return;
+
+      const hitBreaks = [];
+      const hitHwTitles = [];
+      const hitUnits = new Set();
+
+      // Match active cards against current timestamp / active hardware units
+      const cards = colsEl.querySelectorAll('.alert-item[data-hw-unit]');
+      const cardStates = [];
+      cards.forEach((card) => {
+        const unit = card.dataset.hwUnit;
+        const bs = card.dataset.breakStart;
+        const be = card.dataset.breakEnd;
+        const tLane = card.dataset.targetLane;
+        let isHit = false;
+        if (unit === 'PIPELINE') {
+          if (bs !== '' && be !== '') {
+            const s = Number(bs), e = Number(be);
+            if (t >= s && t <= e) {
+              isHit = true;
+              hitBreaks.push(card.dataset.alertTitle || '流水断连');
+              hitUnits.add('PIPELINE');
+            }
+          }
+        } else if (activeUnits.has(unit)) {
+          if (!useHover || tLane === '' || Number(tLane) === hoveredTrackInfo.laneId || activeUnits.has(unit)) {
+            isHit = true;
+            hitUnits.add(unit);
+            if (hitHwTitles.length < 3 && card.dataset.alertTitle) hitHwTitles.push(card.dataset.alertTitle);
+          }
+        }
+        cardStates.push({ card, isHit });
+      });
+
+      const key = `${useHover ? 'H' : 'P'}|${[...hitUnits].sort().join(',')}|${hitBreaks.join(',')}|${hitHwTitles.join(',')}|${activeOps.join(',')}`;
+      if (key === lastLiveAlertKey) return;
+      lastLiveAlertKey = key;
+
+      colsEl.querySelectorAll('.alert-unit-col[data-hw-unit]').forEach((col) => {
+        col.classList.toggle('is-live', hitUnits.has(col.dataset.hwUnit));
+      });
+      const scrolledCols = new Set();
+      for (const { card, isHit } of cardStates) {
+        card.classList.toggle('is-live-hit', isHit);
+        if (isHit) {
+          const body = card.closest('.alert-col-body');
+          if (body && !scrolledCols.has(body) && body.scrollHeight > body.clientHeight + 4) {
+            scrolledCols.add(body);
+            const targetTop = Math.max(0, card.offsetTop - body.offsetTop - 8);
+            if (Math.abs(body.scrollTop - targetTop) > 12) body.scrollTop = targetTop;
+          }
+        }
+      }
+
+      const dotEl = document.getElementById('alertLiveDot');
+      const hitsEl = document.getElementById('alertLiveHits');
+      if (dotEl) {
+        dotEl.className = 'live-dot' + (hitBreaks.length ? ' hit-break' : (hitHwTitles.length ? ' hit-hw' : ''));
+      }
+      if (hitsEl) {
+        const opStr = activeOps.length ? `运行中: <b>${escHtml(activeOps.join(' · '))}</b>` : '当前时刻无活跃指令';
+        if (hitBreaks.length) {
+          hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; <b class="break-hit">⚠ 正处于流水断连: ${escHtml(hitBreaks.join(' / '))}</b>`;
+        } else if (hitHwTitles.length) {
+          hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; <b class="hw-hit">命中告警: ${escHtml(hitHwTitles.join(' · '))}</b>`;
+        } else {
+          hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; 当前时刻关联单元无触发告警`;
+        }
+      }
+    }
+
+    function syncSelectedCoreTileAtTime() {
+      const state = host.state;
+      const pVer = (coreViewMode === 'A' || (coreViewMode !== 'diff' && state.pipeActiveVer === 'A')) ? projVerA : projVerB;
+      if (!pVer) return;
+
+      const useHover = !state.playing && hoveredTrackInfo && hoveredTrackInfo.tUs != null;
+      const rawT = useHover ? hoveredTrackInfo.tUs : state.playhead;
+      const selSpanUs = Math.max(0.001, pVer.traceSpanUs || state.totalSpan || 1);
+      const t = Math.max(0, rawT);
+      const coreLabel = 'core' + String(state.selectedCore).padStart(2, '0');
+
+      const badge = document.getElementById('selectedCoreBadge');
+      if (badge) {
+        const badgeTxt = pVer.isCoreIdle
+          ? `当前查看：${coreLabel} (空闲)`
+          : `当前查看：${coreLabel} · ${fmtTime(Math.min(t, selSpanUs))} / ${fmtTime(selSpanUs)}`;
+        if (badge.textContent !== badgeTxt) badge.textContent = badgeTxt;
+      }
+
+      if (!coreTileRefs.length || !coreTileMeta.list.length) return;
+      const quantT = Math.round(t * 25); // ~0.04us quantization to avoid redundant style writes
+      const key = `${state.selectedCore}|${coreViewMode}|${quantT}`;
+      if (key === lastCoreTileLiveKey) return;
+      lastCoreTileLiveKey = key;
+
+      // Exact cumulative instruction progress for the selected core
+      let selAicPct = 0, selV0Pct = 0, selV1Pct = 0;
+      if (!pVer.isCoreIdle) {
+        const aicIv = [], v0Iv = [], v1Iv = [];
+        const evs = pVer.events || [];
+        const tClip = Math.min(t, selSpanUs);
+        for (let i = 0; i < evs.length; i++) {
+          const e = evs[i];
+          if (e.startUs >= tClip) continue;
+          const end = Math.min(tClip, e.startUs + e.durUs);
+          if (end <= e.startUs) continue;
+          if (e.laneId <= 5) aicIv.push([e.startUs, end]);
+          else if (e.laneId <= 9) v0Iv.push([e.startUs, end]);
+          else v1Iv.push([e.startUs, end]);
+        }
+        selAicPct = Math.min(100, (PipelineIR.unionDuration(aicIv) / selSpanUs) * 100);
+        selV0Pct = Math.min(100, (PipelineIR.unionDuration(v0Iv) / selSpanUs) * 100);
+        selV1Pct = Math.min(100, (PipelineIR.unionDuration(v1Iv) / selSpanUs) * 100);
+      }
+
+      // Update ALL 32 AI Core tiles live: each core has its own length (有长有短) and WORKING -> DONE state!
+      const isDiff = coreViewMode === 'diff';
+      const maxSpanUs = coreTileMeta.maxSpanUs;
+      let workingCnt = 0;
+      let doneCnt = 0;
+
+      for (let i = 0; i < coreTileRefs.length; i++) {
+        const ref = coreTileRefs[i];
+        const m = coreTileMeta.list[i];
+        if (!ref || !m) continue;
+
+        if (m.isIdle) {
+          ref.el.classList.remove('is-working', 'is-done');
+          continue;
+        }
+
+        const isDone = t >= m.endUs - 1e-4;
+        const isWorking = t > 1e-4 && !isDone;
+        if (isWorking) workingCnt++;
+        else if (isDone) doneCnt++;
+
+        ref.el.classList.toggle('is-working', isWorking);
+        ref.el.classList.toggle('is-done', isDone);
+
+        if (ref.stateEl) {
+          const stTxt = isDone ? 'DONE' : (isWorking ? 'WORK' : 'READY');
+          const stCls = 'ct-state ' + (isDone ? 'done' : (isWorking ? 'working' : 'ready'));
+          if (ref.stateEl.textContent !== stTxt) ref.stateEl.textContent = stTxt;
+          if (ref.stateEl.className !== stCls) ref.stateEl.className = stCls;
+        }
+
+        // Core execution bar grows from 0 up to its own relative length (m.lenPct — shorter cores stop earlier!)
+        const execFillPct = Math.min(m.lenPct, (Math.min(t, m.endUs) / maxSpanUs) * 100);
+        if (ref.execBar) ref.execBar.style.width = execFillPct.toFixed(1) + '%';
+
+        if (!isDiff) {
+          let aP, v0P, v1P;
+          if (i === state.selectedCore) {
+            aP = selAicPct; v0P = selV0Pct; v1P = selV1Pct;
+          } else {
+            const frac = m.endUs > 0 ? Math.min(1, t / m.endUs) : 0;
+            aP = m.aicPct * frac;
+            v0P = m.v0Pct * frac;
+            v1P = m.v1Pct * frac;
+          }
+          if (ref.aicVal) ref.aicVal.textContent = aP.toFixed(1);
+          if (ref.v0Val) ref.v0Val.textContent = v0P.toFixed(1);
+          if (ref.v1Val) ref.v1Val.textContent = v1P.toFixed(1);
+          if (ref.aicBar) ref.aicBar.style.width = aP.toFixed(1) + '%';
+          if (ref.v0Bar) ref.v0Bar.style.width = v0P.toFixed(1) + '%';
+          if (ref.v1Bar) ref.v1Bar.style.width = v1P.toFixed(1) + '%';
+        }
+      }
+
+      // Live working / done core count pill in top header
+      const activePill = document.getElementById('coreActivePill');
+      if (activePill) {
+        const utilPct = (coreTileMeta.activeCount / 32) * 100;
+        const pillTxt = workingCnt > 0
+          ? `WORKING ${workingCnt} / ${coreTileMeta.activeCount} 核 · 已完工 ${doneCnt}`
+          : (doneCnt > 0
+            ? `${coreTileMeta.activeCount} / 32 核 · 全部完工 (${utilPct.toFixed(1)}%)`
+            : `${coreTileMeta.activeCount} / 32 核 · ${utilPct.toFixed(1)}%`);
+        if (activePill.textContent !== pillTxt) activePill.textContent = pillTxt;
+      }
+    }
+
     function renderFrame() {
       const state = host.state;
       const snapA = renderDetailedDataflowCanvas('A', projVerA, cachedAnA);
@@ -1147,6 +1496,7 @@
         if (winBadge) winBadge.textContent = `${fmtTime(state.viewStart)} — ${fmtTime(state.viewEnd)}`;
         const zr = document.getElementById('pipeZoomReadout');
         if (zr) zr.textContent = (state.totalSpan / Math.max(0.01, state.viewEnd - state.viewStart)).toFixed(1) + '×';
+        scheduleWindowAlertRefresh();
       }
 
       const activeChips = document.getElementById('pipeSimpleChips');
@@ -1165,6 +1515,9 @@
           }
         }
       }
+
+      syncLiveAlertsAtPlayhead(mainSnap);
+      syncSelectedCoreTileAtTime();
     }
 
     // -----------------------------------------------------------------------
@@ -1226,6 +1579,11 @@
           ns = Math.max(0, Math.min(host.state.totalSpan - span, ns));
           host.state.viewStart = ns; host.state.viewEnd = ns + span;
           renderFrame();
+        } else if (dragState.mode === 'scrub' && dragState.moved) {
+          const span = host.state.viewEnd - host.state.viewStart;
+          const t = host.state.viewStart + (x / dragState.width) * span;
+          host.state.playhead = Math.max(0, Math.min(host.state.totalSpan, t));
+          renderFrame();
         } else if (dragState.mode === 'range') {
           renderTrackCanvas(trackKey, getVer());
         }
@@ -1263,6 +1621,9 @@
       canvas.addEventListener('mousemove', (e) => {
         if (dragState) return;
         const hit = hitTestTrack(trackKey, getVer(), canvas, e.clientX, e.clientY);
+        hoveredTrackInfo = { trackKey, tUs: hit.tUs, laneId: hit.laneId, ev: hit.ev };
+        syncLiveAlertsAtPlayhead(null);
+        syncSelectedCoreTileAtTime();
         if (hit.ev) {
           const ev = hit.ev;
           const lane = LANES[ev.laneId];
@@ -1282,7 +1643,13 @@
         }
       });
 
-      canvas.addEventListener('mouseleave', () => host.hideTooltip());
+      canvas.addEventListener('mouseleave', () => {
+        hoveredTrackInfo = null;
+        lastLiveAlertKey = '';
+        lastCoreTileLiveKey = '';
+        host.hideTooltip();
+        renderFrame();
+      });
       canvas.addEventListener('dblclick', (e) => {
         const hit = hitTestTrack(trackKey, getVer(), canvas, e.clientX, e.clientY);
         if (hit.ev) {
@@ -1321,7 +1688,13 @@
           host.hideTooltip();
         }
       });
-      canvas.addEventListener('mouseleave', () => host.hideTooltip());
+      canvas.addEventListener('mouseleave', () => {
+        hoveredTrackInfo = null;
+        lastLiveAlertKey = '';
+        lastCoreTileLiveKey = '';
+        host.hideTooltip();
+        renderFrame();
+      });
     }
 
     function setCoreViewMode(mode) {

@@ -1066,7 +1066,9 @@
         suggestion: `提前预取上一级搬运或放宽 ${bk.startUs.toFixed(2)}μs 处 WaitFlag。`,
         targetCore: cid,
         targetLane: bk.laneId,
-        jumpTimeUs: bk.startUs + bk.gapUs * 0.5
+        jumpTimeUs: bk.startUs + bk.gapUs * 0.5,
+        breakStartUs: bk.startUs,
+        breakEndUs: bk.endUs
       });
     });
 

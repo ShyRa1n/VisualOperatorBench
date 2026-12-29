@@ -28,19 +28,26 @@
   gap:6px;
 }
 
-/* Individual AI Core Tile (Left: C00 + AIC % + Bar | Right: V0 + V1 Bars) */
+/* Individual AI Core Tile (Top: Left C00/AIC | Right V0/V1; Bottom: Relative Duration Bar 有长有短 + WORK/DONE) */
 .core-tile{
-  display:grid;
-  grid-template-columns:1fr 1.08fr;
-  gap:6px;
-  padding:6px 8px;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  padding:6px 8px 5px;
   border-radius:10px;
   background:#ffffff;
   border:1.5px solid #dde3ec;
   cursor:pointer;
   text-align:left;
-  transition:border-color .13s,box-shadow .13s,transform .1s,background .13s;
+  transition:border-color .13s,box-shadow .13s,background .13s;
   font-family:var(--font-mono);
+  min-width:0;
+}
+.ct-cols{
+  display:grid;
+  grid-template-columns:1fr 1.08fr;
+  gap:6px;
+  width:100%;
   min-width:0;
 }
 .core-tile:hover{
@@ -51,6 +58,14 @@
 .core-tile.active-tile{
   background:linear-gradient(180deg,#ffffff 0%,#f5f9ff 100%);
   border-color:#c6dafc;
+}
+.core-tile.is-working{
+  border-color:#81c995;
+  background:linear-gradient(180deg,#ffffff 0%,#f2fbf4 100%);
+}
+.core-tile.is-done{
+  border-color:#dde3ec;
+  background:#fafbfc;
 }
 .core-tile.critical-tile{
   background:linear-gradient(180deg,#fffafa 0%,#fef2f2 100%);
@@ -68,6 +83,35 @@
   opacity:1 !important;
 }
 
+/* Per-core relative duration bar (有长有短) + live WORK / DONE / IDLE pill */
+.ct-exec-row{
+  display:flex;align-items:center;gap:5px;width:100%;
+  padding-top:3px;border-top:1px solid #eef1f5;
+}
+.ct-state{
+  font:700 8.5px var(--font-mono);padding:1px 4px;border-radius:4px;
+  letter-spacing:.02em;flex:none;min-width:30px;text-align:center;
+}
+.ct-state.working{background:#e6f4ea;color:#137333}
+.ct-state.done{background:#eef1f5;color:#5f6368}
+.ct-state.ready{background:#e8f0fe;color:#1a73e8}
+.ct-state.idle{background:#f1f3f4;color:#9aa0a6}
+.ct-exec-track{
+  position:relative;flex:1;height:5px;border-radius:9999px;background:#eef1f5;overflow:hidden;
+}
+.ct-exec-cap{
+  position:absolute;left:0;top:0;height:100%;border-radius:9999px;
+  background:rgba(26,115,232,.22);border-right:1.5px solid rgba(26,115,232,.55);
+}
+.core-tile.critical-tile .ct-exec-cap{background:rgba(217,48,37,.20);border-right-color:rgba(217,48,37,.65)}
+.ct-exec-live{
+  position:relative;z-index:1;display:block;height:100%;border-radius:9999px;
+  background:linear-gradient(90deg,#1a73e8,#34a853);
+}
+.core-tile.critical-tile .ct-exec-live{background:linear-gradient(90deg,#e37400,#d93025)}
+.core-tile.is-done .ct-exec-live{background:#9aa0a6}
+#coreActivePill{font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-width:190px;justify-content:center}
+
 .ct-left{
   display:flex;flex-direction:column;justify-content:space-between;gap:3px;
   padding-right:6px;border-right:1px solid #eceff4;min-width:0;
@@ -83,11 +127,14 @@
 .ct-aic-val{font-size:11.5px;font-weight:700;color:var(--wb-text);line-height:1.15}
 .ct-aic-val.pos{color:#137333}
 .ct-aic-val.neg{color:#c5221f}
-.ct-bar{height:3.5px;border-radius:9999px;background:#e8ecf2;overflow:hidden}
+.ct-bar{position:relative;height:4px;border-radius:9999px;background:#e8ecf2;overflow:hidden}
 .ct-bar i{display:block;height:100%;border-radius:9999px}
+.ct-bar i.ct-bar-full{position:absolute;left:0;top:0;opacity:.22}
+.ct-bar i.ct-bar-live{position:relative;z-index:1}
 .ct-bar.aic i{background:#1a73e8}
 .ct-bar.v0 i{background:#0d9488}
 .ct-bar.v1 i{background:#6366f1}
+#selectedCoreBadge{font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-width:210px;justify-content:center}
 
 .ct-right{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0}
 .ct-vrow{display:flex;flex-direction:column;gap:2px}
@@ -206,6 +253,53 @@
 /* BOTTOM: Per-Core Hardware Unit Columns + Pipeline Break Column + Agent Report */
 .bottom-alerts-card{display:flex;flex-direction:column}
 .alerts-head-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Real-Time Linkage Strip (fixed height 34px -> zero layout jitter at 60fps) */
+.alert-live-strip{
+  height:34px;flex:0 0 34px;
+  display:flex;align-items:center;gap:8px;padding:0 16px;
+  background:#f8fafd;border-bottom:1px solid #e8edf5;
+  font-size:11.5px;color:var(--wb-text2);
+  white-space:nowrap;overflow:hidden;contain:layout style;
+}
+.alert-live-strip .live-dot{
+  width:7px;height:7px;border-radius:50%;background:#1e8e3e;flex:none;
+  box-shadow:0 0 0 3px rgba(30,142,62,.18);
+}
+.alert-live-strip .live-dot.hit-break{background:#d93025;box-shadow:0 0 0 3px rgba(217,48,37,.22)}
+.alert-live-strip .live-dot.hit-hw{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.22)}
+.alert-live-strip .live-time{font-weight:700;color:var(--wb-text);min-width:96px;flex:none}
+.alert-live-strip .live-scope{
+  font-weight:600;color:var(--blue);background:var(--blue-soft);
+  padding:1px 8px;border-radius:9999px;font-size:10.5px;flex:none;
+}
+.alert-live-strip .live-sep{color:#dadce0;flex:none}
+.alert-live-strip .live-hits{
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--wb-text2);font-weight:500;
+}
+.alert-live-strip .live-hits b{color:var(--wb-text);font-weight:700}
+.alert-live-strip .live-hits b.break-hit{color:#c5221f}
+.alert-live-strip .live-hits b.hw-hit{color:#b06000}
+
+/* Live-synced highlight on active hardware columns & hit alert cards (zero layout shift!) */
+.alert-unit-col.is-live .alert-col-head{
+  box-shadow:0 0 0 2px rgba(26,115,232,.38);
+}
+.alert-unit-col.pipe.is-live .alert-col-head{
+  box-shadow:0 0 0 2px rgba(217,48,37,.45);
+}
+.alert-item.is-live-hit{
+  box-shadow:0 0 0 2px rgba(26,115,232,.55), 0 3px 10px rgba(26,115,232,.16);
+}
+.alert-unit-col.pipe .alert-item.is-live-hit{
+  box-shadow:0 0 0 2px rgba(217,48,37,.65), 0 3px 10px rgba(217,48,37,.18);
+}
+.alert-live-pill{
+  display:none;font:700 9.5px var(--font-mono);padding:1px 6px;border-radius:9999px;
+  background:#1a73e8;color:#fff;flex:none;
+}
+.alert-unit-col.pipe .alert-live-pill{background:#d93025}
+.alert-item.is-live-hit .alert-live-pill{display:inline-flex;align-items:center}
 
 /* Horizontal multi-column unit layout: only triggered units + pipeline breaks (compliant units hidden) */
 .alert-columns-wrap{
