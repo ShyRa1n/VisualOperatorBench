@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="styles/style.css">
 <link rel="stylesheet" href="styles/board.css">
 <link rel="stylesheet" href="styles/heat.css">
-<link rel="stylesheet" href="styles/workbench.css?v=20261228a">
+<link rel="stylesheet" href="styles/workbench.css?v=20261229a">
 <link rel="stylesheet" href="styles/rsi-overlay.css">
 <script>window.VOB_STATIC=true;</script>
 </head>
@@ -87,6 +87,7 @@
 <main id="main">
 <div class="heading"><h1 id="opname"></h1><span id="count"></span>
 <label id="shapeSampling" hidden>Shape <select class="ctrl" id="shapeStep" aria-label="Shape 采样"><option value="aligned">对齐 · M 每 8，B 取 2 的幂</option><option value="all" selected>全部</option></select></label>
+<button class="btn btn-primary" id="openHardwareWorkbench" type="button" title="携带当前算子实测与硬件 PMU 上下文进入指令流水与核内工作台">进入硬件工作台 ↗</button>
 <button class="btn" id="reset">重置筛选</button></div>
 <div id="a5Controls" class="surface inputs" hidden>
  <div id="a5Desc"></div><div id="a5Links" class="hm-line" hidden></div>

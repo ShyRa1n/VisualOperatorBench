@@ -4,9 +4,9 @@
 
 - **工作台主页**：https://yanhao5023.github.io/VisualOperatorBench/
 - **Linear 内核实测页**：https://yanhao5023.github.io/VisualOperatorBench/a5-linear.html
-- **硬件流水与架构对比工作台**：https://yanhao5023.github.io/VisualOperatorBench/npu-workbench.html
+- **硬件指令流水与核内微架构工作台**：https://yanhao5023.github.io/VisualOperatorBench/npu-workbench.html
 
-所有曲线投影、理论模型切换（MFU / MBU / 理论达成率）、总览热力图、A5 分片按需加载均在浏览器端完成；RSI 逐轮优化对比数据从静态文件 `data/rsi.json` 读取。
+所有曲线投影、理论模型切换（MFU / MBU / 理论达成率）、总览热力图、A5 分片按需加载均在浏览器端完成；RSI 逐轮优化对比数据从静态文件 `data/rsi.json` 读取。算子详情页支持一键携带实测上下文与硬件 PMU 下钻至 `npu-workbench.html` 的 **指令流水（Pipeline）** 与 **核内流水（Core · 1 AIC + 2 AIV）** 视图；底层通过算子无关的 `PipelineIR v2.0` 与 `AscendCMapper`（含 `msOpProf PipeTimeline / InstrTimeline` 适配）实现任意算子流水载入，并整合了 PR #3 的 MatMulV3 实测片段与映射证据（`data/matmul-rsi-summary.json`）。
 
 ## 代码布局和加载方式
 

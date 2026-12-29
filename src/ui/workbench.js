@@ -660,6 +660,40 @@ function modelDetail(p){
    '<small>读 '+d.readBytes.toLocaleString('en-US')+' B · 写 '+d.writeBytes.toLocaleString('en-US')+' B<br>'+
    esc(d.note)+(counts.length?'<br>'+esc(counts.join(' · ')):'')+'</small></details>'
 }
+const hwRowById=new Map()
+function buildHardwareWorkbenchHref(r,view='pipeline'){
+ const opTitle=($('opname')?.textContent||op||'Operator').trim()
+ const ob=r?extractOnboardFields(r):{shape:'',kernel:'',pmu:null}
+ const model=r?((r.p.a5&&!A5.active()&&$('model').value)||r.c.model_name||''):($('model')?.value||'')
+ const dtype=r?.c?.dtype||$('dtype')?.value||'BF16'
+ const caseId=r?.cid||r?.p?.a5?.id||''
+ const measuredUs=r&&Number.isFinite(r.time_us)?r.time_us:null
+ const params=new URLSearchParams()
+ params.set('op',opTitle)
+ if(caseId)params.set('case',caseId)
+ if(ob.shape)params.set('shape',ob.shape)
+ if(dtype)params.set('dtype',dtype)
+ if(measuredUs!=null)params.set('us',measuredUs.toFixed(4))
+ if(ob.kernel&&ob.kernel!=='—')params.set('kernel',ob.kernel)
+ if(model&&model!=='—')params.set('model',model)
+ if(view==='core')params.set('view','core')
+ if(location.hash)params.set('from',location.hash)
+ try{
+  const key='vob_hw_ctx_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)
+  sessionStorage.setItem(key,JSON.stringify({
+   op:opTitle,caseId,shape:ob.shape,dtype,measuredUs,kernel:ob.kernel==='—'?'':ob.kernel,
+   model:model==='—'?'':model,pmu:ob.pmu||null,sourceNote:'VisualOperatorBench 算子详情下钻'
+  }))
+  params.set('pmuKey',key)
+ }catch(_){}
+ return 'npu-workbench.html?'+params.toString()
+}
+function openHardwareWorkbenchForSample(r,view='pipeline'){
+ location.href=buildHardwareWorkbenchHref(r,view)
+}
+function hwActionButtons(id){
+ return '<span class="hwActions"><button type="button" class="btn-hw" data-hw-id="'+id+'" data-hw-view="pipeline" title="携带本条实测数据进入指令流水视图">流水 ↗</button> <button type="button" class="btn-hw" data-hw-id="'+id+'" data-hw-view="core" title="携带本条实测数据进入核内微架构视图">核内 ↗</button></span>'
+}
 function render(){
  groupTable()
  const selection=selected()
@@ -668,6 +702,8 @@ function render(){
  RsiOverlay.prune(active)
  $('sampleCount').textContent=active.reduce((s,g)=>s+g.list.length,0)+' 个采样点'
  const shown=active.flatMap(g=>g.list)
+ hwRowById.clear()
+ for(const r of shown)hwRowById.set(String(r.id),r)
  for(const r of shown)r.timingFlag=TimingReview.find(r.c,r.p,r.cid)
  TimingReview.status(shown)
  const details=shown.map(r=>r.p.modelDetails).filter(Boolean)
@@ -678,10 +714,15 @@ function render(){
  $('modelStatus').hidden=!details.length
  $('modelStatus').textContent=[VOB.method.label+' · '+shown.filter(r=>r.reference_us>0).length+'/'+shown.length+' 点有理论耗时',
    ...notes,details.some(d=>d.components)?'展开采样明细中的理论耗时可查看各分量。':''].filter(Boolean).join('　')
- $('samples').innerHTML='<thead><tr><th>测试组</th><th>曲线</th><th>模型</th><th>'+esc(active[0]?.label||'横轴')+'</th><th>Shape</th><th>实测 µs</th><th>MFU</th><th>MBU</th><th>理论 µs</th><th>达成率</th><th>运行阶段</th></tr></thead><tbody>'+active.map(g=>g.list.map(r=>'<tr id="r'+r.id+'"><td>'+groupName(g)+'</td><td>#'+esc(r.c.curve_id)+'</td><td>'+esc((r.p.a5&&!A5.active()&&$('model').value)||r.c.model_name||'—')+'</td><td>'+esc(r.x)+'</td><td>'+ShapeSource.badge(r)+esc(shapeText(r))+caseCell(r.p)+'</td><td>'+TimingReview.timing(r.time_us,r.timingFlag)+'</td><td>'+TimingReview.percent(r.mfu_pct,format(r.mfu_pct))+'</td><td>'+TimingReview.percent(r.mbu_pct,format(r.mbu_pct))+'</td><td>'+fmtNum(r.reference_us)+modelDetail(r.p)+'</td><td>'+format(r.rate)+'</td><td>'+esc(r.c.phase||PhaseBands.describe(r.c,r.p)||'—')+'</td></tr>').join('')).join('')+'</tbody>'
+ $('samples').innerHTML='<thead><tr><th>测试组</th><th>曲线</th><th>模型</th><th>'+esc(active[0]?.label||'横轴')+'</th><th>Shape</th><th>实测 µs</th><th>MFU</th><th>MBU</th><th>理论 µs</th><th>达成率</th><th>运行阶段</th><th>硬件工作台</th></tr></thead><tbody>'+active.map(g=>g.list.map(r=>'<tr id="r'+r.id+'"><td>'+groupName(g)+'</td><td>#'+esc(r.c.curve_id)+'</td><td>'+esc((r.p.a5&&!A5.active()&&$('model').value)||r.c.model_name||'—')+'</td><td>'+esc(r.x)+'</td><td>'+ShapeSource.badge(r)+esc(shapeText(r))+caseCell(r.p)+'</td><td>'+TimingReview.timing(r.time_us,r.timingFlag)+'</td><td>'+TimingReview.percent(r.mfu_pct,format(r.mfu_pct))+'</td><td>'+TimingReview.percent(r.mbu_pct,format(r.mbu_pct))+'</td><td>'+fmtNum(r.reference_us)+modelDetail(r.p)+'</td><td>'+format(r.rate)+'</td><td>'+esc(r.c.phase||PhaseBands.describe(r.c,r.p)||'—')+'</td><td>'+hwActionButtons(r.id)+'</td></tr>').join('')).join('')+'</tbody>'
  RsiOverlay.addCells(active)
  const linked=shown.find(r=>r.linked),button=$('linkedSample')
  button.hidden=!linked
+ const hwBtn=$('openHardwareWorkbench')
+ if(hwBtn){
+  const targetSample=linked||shown.find(r=>Number.isFinite(r.time_us))||shown[0]||null
+  hwBtn.onclick=()=>openHardwareWorkbenchForSample(targetSample,'pipeline')
+ }
  if(linked){
   const group=active.find(g=>g.list.includes(linked))
   button.textContent='已定位 '+linked.cid+' · '+group.label+' = '+linked.x+' · '+fmtNum(linked.time_us)+' μs　查看明细 ↓'
@@ -830,8 +871,8 @@ function renderChartDataTable(shownGroups){
   for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.pmu===chartPmuGroup))
  }
  const activePmu=chartPmuGroup==='all'?availPmu:availPmu.filter(([,,,grp])=>grp===chartPmuGroup||(chartPmuGroup==='pipe'&&grp==='cflt'))
- const headers=['测试组','模型','精度',xLabel,'Shape','实测 µs','理论 µs','达成率','MFU','MBU',...activePmu.map(([,h])=>h),'权重布局','Kernel','运行阶段']
- const plainRows=[headers]
+ const headers=['测试组','模型','精度',xLabel,'Shape','实测 µs','理论 µs','达成率','MFU','MBU',...activePmu.map(([,h])=>h),'权重布局','Kernel','运行阶段','硬件工作台']
+ const plainRows=[headers.slice(0,-1)]
  const bodyHtml=[]
  for(const g of shownGroups){
   const dotColor=colorByGroup.get(g)||'#1967d2'
@@ -858,7 +899,8 @@ function renderChartDataTable(shownGroups){
     pmuTxts.map(v=>'<td>'+esc(v)+'</td>').join('')+
     '<td>'+esc(ob.layout)+'</td>'+
     '<td class="kernCell" title="'+esc(ob.kernel)+'">'+esc(ob.kernel)+'</td>'+
-    '<td>'+esc(phase)+'</td></tr>'
+    '<td>'+esc(phase)+'</td>'+
+    '<td>'+hwActionButtons(r.id)+'</td></tr>'
    )
   }
  }
@@ -948,6 +990,14 @@ $('chartPmuTabs')?.addEventListener('click',e=>{
  chartPmuGroup=b.dataset.pmu
  renderChartDataTable(lastShownGroups)
 })
+const handleHwRowClick=e=>{
+ const b=e.target.closest('button[data-hw-id]')
+ if(!b)return
+ const r=hwRowById.get(b.dataset.hwId)
+ if(r)openHardwareWorkbenchForSample(r,b.dataset.hwView||'pipeline')
+}
+$('samples')?.addEventListener('click',handleHwRowClick)
+$('chartDataTable')?.addEventListener('click',handleHwRowClick)
 $('chartDataCopy')?.addEventListener('click',async()=>{
  if(chartTableRows.length<2)return
  const tsv=chartTableRows.map(r=>r.map(v=>String(v??'').replace(/\t|\r|\n/g,' ')).join('\t')).join('\n')
