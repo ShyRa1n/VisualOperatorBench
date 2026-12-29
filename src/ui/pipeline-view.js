@@ -115,6 +115,8 @@
     let lastAgentReportText = '';
     let lastLiveAlertKey = '';
     let lastCoreTileLiveKey = '';
+    let coreTileRefs = [];
+    let coreTileMeta = { maxCycles: 1, maxSpanUs: 1, activeCount: 0, list: [] };
     let lastAlertWinSig = '';
     let winAlertTimer = null;
     let hoveredTrackInfo = null; // { trackKey, tUs, laneId, ev } when hovering above timeline
@@ -597,9 +599,29 @@
       if (!grid) return;
       const isDiff = coreViewMode === 'diff';
       const activeList = coreViewMode === 'A' ? coresA : coresB;
+      const maxCycles = Math.max(1, ...activeList.map(x => x.cycles || 0));
+      const rawActive = coreViewMode === 'A' ? host.getVerA() : host.getVerB();
+      const maxSpanUs = Math.max(0.01, (rawActive && rawActive.traceSpanUs) || host.state.totalSpan || 1);
+      const activeCount = activeList.filter(x => !x.isIdle).length;
+
+      coreTileMeta = {
+        maxCycles,
+        maxSpanUs,
+        activeCount,
+        list: activeList.map(x => ({
+          isIdle: x.isIdle,
+          cycles: x.cycles || 0,
+          lenPct: x.isIdle ? 0 : Math.max(8, Math.min(100, ((x.cycles || 0) / maxCycles) * 100)),
+          endUs: x.isIdle ? 0 : maxSpanUs * ((x.cycles || 0) / maxCycles),
+          aicPct: x.aicPct || 0,
+          v0Pct: x.v0Pct || 0,
+          v1Pct: x.v1Pct || 0
+        }))
+      };
 
       grid.innerHTML = Array.from({ length: 32 }, (_, i) => {
         const cur = activeList[i];
+        const meta = coreTileMeta.list[i];
         const a = coresA[i];
         const b = coresB[i];
         const code = 'C' + String(i).padStart(2, '0');
@@ -636,30 +658,39 @@
           isSel ? 'selected' : ''
         ].filter(Boolean).join(' ');
         const firstAlert = cur.alerts[0] ? cur.alerts[0].title : '';
-        const tip = `${code} · ${cur.cycles.toLocaleString()} cycles · AIC ${cur.aicPct.toFixed(1)}% / V0 ${cur.v0Pct.toFixed(1)}% / V1 ${cur.v1Pct.toFixed(1)}%${firstAlert ? ' · ' + firstAlert : ''}`;
+        const tip = `${code} · ${cur.cycles.toLocaleString()} cycles (${meta.lenPct.toFixed(0)}% 相对时长) · AIC ${cur.aicPct.toFixed(1)}% / V0 ${cur.v0Pct.toFixed(1)}% / V1 ${cur.v1Pct.toFixed(1)}%${firstAlert ? ' · ' + firstAlert : ''}`;
 
-        const mkBar = (kind, barPct, role) => isSel && !isDiff
+        const mkBar = (kind, barPct, role) => !isDiff && !cur.isIdle
           ? `<div class="ct-bar ${kind}"><i class="ct-bar-full" style="width:${barPct.toFixed(1)}%"></i><i class="ct-bar-live" data-role="${role}" style="width:${barPct.toFixed(1)}%"></i></div>`
           : `<div class="ct-bar ${kind}"><i style="width:${barPct.toFixed(1)}%"></i></div>`;
 
         return `
           <button type="button" class="${cls}" data-core="${i}" title="${escHtml(tip)}">
-            <div class="ct-left">
-              <div class="ct-top">
-                <span class="ct-id">${code}<i class="ct-dot ${cur.severity}"></i></span>
-                <span class="ct-aic-lbl">AIC</span>
+            <div class="ct-cols">
+              <div class="ct-left">
+                <div class="ct-top">
+                  <span class="ct-id">${code}<i class="ct-dot ${cur.severity}"></i></span>
+                  <span class="ct-aic-lbl">AIC</span>
+                </div>
+                <div class="ct-aic-val ${aicCls}" data-role="aic-val">${aicTxt}</div>
+                ${mkBar('aic', aicBar, 'aic-bar')}
               </div>
-              <div class="ct-aic-val ${aicCls}"${isSel ? ' data-role="aic-val"' : ''}>${aicTxt}</div>
-              ${mkBar('aic', aicBar, 'aic-bar')}
+              <div class="ct-right">
+                <div class="ct-vrow">
+                  <div class="ct-vtop"><span class="ct-vlbl v0">V0</span><span class="ct-vval ${v0Cls}" data-role="v0-val">${v0Txt}</span></div>
+                  ${mkBar('v0', v0Bar, 'v0-bar')}
+                </div>
+                <div class="ct-vrow">
+                  <div class="ct-vtop"><span class="ct-vlbl v1">V1</span><span class="ct-vval ${v1Cls}" data-role="v1-val">${v1Txt}</span></div>
+                  ${mkBar('v1', v1Bar, 'v1-bar')}
+                </div>
+              </div>
             </div>
-            <div class="ct-right">
-              <div class="ct-vrow">
-                <div class="ct-vtop"><span class="ct-vlbl v0">V0</span><span class="ct-vval ${v0Cls}"${isSel ? ' data-role="v0-val"' : ''}>${v0Txt}</span></div>
-                ${mkBar('v0', v0Bar, 'v0-bar')}
-              </div>
-              <div class="ct-vrow">
-                <div class="ct-vtop"><span class="ct-vlbl v1">V1</span><span class="ct-vval ${v1Cls}"${isSel ? ' data-role="v1-val"' : ''}>${v1Txt}</span></div>
-                ${mkBar('v1', v1Bar, 'v1-bar')}
+            <div class="ct-exec-row">
+              <span class="ct-state ${cur.isIdle ? 'idle' : 'working'}" data-role="state">${cur.isIdle ? 'IDLE' : 'WORK'}</span>
+              <div class="ct-exec-track" title="相对执行时长 ${meta.lenPct.toFixed(0)}% (相对于最慢核)">
+                <i class="ct-exec-cap" style="width:${meta.lenPct.toFixed(1)}%"></i>
+                <i class="ct-exec-live" data-role="exec-bar" style="width:${meta.lenPct.toFixed(1)}%"></i>
               </div>
             </div>
           </button>
@@ -667,8 +698,19 @@
       }).join('');
 
       lastCoreTileLiveKey = '';
-      grid.querySelectorAll('[data-core]').forEach(btn => {
+      coreTileRefs = Array.from(grid.querySelectorAll('[data-core]')).map((btn) => {
         btn.onclick = () => host.selectCore(Number(btn.dataset.core));
+        return {
+          el: btn,
+          aicVal: btn.querySelector('[data-role="aic-val"]'),
+          v0Val: btn.querySelector('[data-role="v0-val"]'),
+          v1Val: btn.querySelector('[data-role="v1-val"]'),
+          aicBar: btn.querySelector('[data-role="aic-bar"]'),
+          v0Bar: btn.querySelector('[data-role="v0-bar"]'),
+          v1Bar: btn.querySelector('[data-role="v1-bar"]'),
+          stateEl: btn.querySelector('[data-role="state"]'),
+          execBar: btn.querySelector('[data-role="exec-bar"]')
+        };
       });
     }
 
@@ -1295,58 +1337,109 @@
 
       const useHover = !state.playing && hoveredTrackInfo && hoveredTrackInfo.tUs != null;
       const rawT = useHover ? hoveredTrackInfo.tUs : state.playhead;
-      const spanUs = Math.max(0.001, pVer.traceSpanUs || state.totalSpan || 1);
-      const t = Math.max(0, Math.min(spanUs, rawT));
+      const selSpanUs = Math.max(0.001, pVer.traceSpanUs || state.totalSpan || 1);
+      const t = Math.max(0, rawT);
       const coreLabel = 'core' + String(state.selectedCore).padStart(2, '0');
 
       const badge = document.getElementById('selectedCoreBadge');
       if (badge) {
         const badgeTxt = pVer.isCoreIdle
           ? `当前查看：${coreLabel} (空闲)`
-          : `当前查看：${coreLabel} · ${fmtTime(t)} / ${fmtTime(spanUs)}`;
+          : `当前查看：${coreLabel} · ${fmtTime(Math.min(t, selSpanUs))} / ${fmtTime(selSpanUs)}`;
         if (badge.textContent !== badgeTxt) badge.textContent = badgeTxt;
       }
 
-      if (pVer.isCoreIdle || coreViewMode === 'diff') return;
-      const selTile = document.querySelector('#coreTileGrid .core-tile.selected');
-      if (!selTile) return;
-
-      // Accumulate actual executed instruction union duration up to `t` per subcore (AIC / V0 / V1)
-      const aicIv = [];
-      const v0Iv = [];
-      const v1Iv = [];
-      const evs = pVer.events || [];
-      for (let i = 0; i < evs.length; i++) {
-        const e = evs[i];
-        if (e.startUs >= t) continue;
-        const end = Math.min(t, e.startUs + e.durUs);
-        if (end <= e.startUs) continue;
-        if (e.laneId <= 5) aicIv.push([e.startUs, end]);
-        else if (e.laneId <= 9) v0Iv.push([e.startUs, end]);
-        else v1Iv.push([e.startUs, end]);
-      }
-
-      const aicPct = Math.min(100, (PipelineIR.unionDuration(aicIv) / spanUs) * 100);
-      const v0Pct = Math.min(100, (PipelineIR.unionDuration(v0Iv) / spanUs) * 100);
-      const v1Pct = Math.min(100, (PipelineIR.unionDuration(v1Iv) / spanUs) * 100);
-      const key = `${state.selectedCore}|${aicPct.toFixed(1)}|${v0Pct.toFixed(1)}|${v1Pct.toFixed(1)}`;
+      if (!coreTileRefs.length || !coreTileMeta.list.length) return;
+      const quantT = Math.round(t * 25); // ~0.04us quantization to avoid redundant style writes
+      const key = `${state.selectedCore}|${coreViewMode}|${quantT}`;
       if (key === lastCoreTileLiveKey) return;
       lastCoreTileLiveKey = key;
 
-      const setTxt = (role, v) => {
-        const el = selTile.querySelector(`[data-role="${role}"]`);
-        if (el) el.textContent = v.toFixed(1);
-      };
-      const setBar = (role, v) => {
-        const el = selTile.querySelector(`[data-role="${role}"]`);
-        if (el) el.style.width = v.toFixed(1) + '%';
-      };
-      setTxt('aic-val', aicPct);
-      setTxt('v0-val', v0Pct);
-      setTxt('v1-val', v1Pct);
-      setBar('aic-bar', aicPct);
-      setBar('v0-bar', v0Pct);
-      setBar('v1-bar', v1Pct);
+      // Exact cumulative instruction progress for the selected core
+      let selAicPct = 0, selV0Pct = 0, selV1Pct = 0;
+      if (!pVer.isCoreIdle) {
+        const aicIv = [], v0Iv = [], v1Iv = [];
+        const evs = pVer.events || [];
+        const tClip = Math.min(t, selSpanUs);
+        for (let i = 0; i < evs.length; i++) {
+          const e = evs[i];
+          if (e.startUs >= tClip) continue;
+          const end = Math.min(tClip, e.startUs + e.durUs);
+          if (end <= e.startUs) continue;
+          if (e.laneId <= 5) aicIv.push([e.startUs, end]);
+          else if (e.laneId <= 9) v0Iv.push([e.startUs, end]);
+          else v1Iv.push([e.startUs, end]);
+        }
+        selAicPct = Math.min(100, (PipelineIR.unionDuration(aicIv) / selSpanUs) * 100);
+        selV0Pct = Math.min(100, (PipelineIR.unionDuration(v0Iv) / selSpanUs) * 100);
+        selV1Pct = Math.min(100, (PipelineIR.unionDuration(v1Iv) / selSpanUs) * 100);
+      }
+
+      // Update ALL 32 AI Core tiles live: each core has its own length (有长有短) and WORKING -> DONE state!
+      const isDiff = coreViewMode === 'diff';
+      const maxSpanUs = coreTileMeta.maxSpanUs;
+      let workingCnt = 0;
+      let doneCnt = 0;
+
+      for (let i = 0; i < coreTileRefs.length; i++) {
+        const ref = coreTileRefs[i];
+        const m = coreTileMeta.list[i];
+        if (!ref || !m) continue;
+
+        if (m.isIdle) {
+          ref.el.classList.remove('is-working', 'is-done');
+          continue;
+        }
+
+        const isDone = t >= m.endUs - 1e-4;
+        const isWorking = t > 1e-4 && !isDone;
+        if (isWorking) workingCnt++;
+        else if (isDone) doneCnt++;
+
+        ref.el.classList.toggle('is-working', isWorking);
+        ref.el.classList.toggle('is-done', isDone);
+
+        if (ref.stateEl) {
+          const stTxt = isDone ? 'DONE' : (isWorking ? 'WORK' : 'READY');
+          const stCls = 'ct-state ' + (isDone ? 'done' : (isWorking ? 'working' : 'ready'));
+          if (ref.stateEl.textContent !== stTxt) ref.stateEl.textContent = stTxt;
+          if (ref.stateEl.className !== stCls) ref.stateEl.className = stCls;
+        }
+
+        // Core execution bar grows from 0 up to its own relative length (m.lenPct — shorter cores stop earlier!)
+        const execFillPct = Math.min(m.lenPct, (Math.min(t, m.endUs) / maxSpanUs) * 100);
+        if (ref.execBar) ref.execBar.style.width = execFillPct.toFixed(1) + '%';
+
+        if (!isDiff) {
+          let aP, v0P, v1P;
+          if (i === state.selectedCore) {
+            aP = selAicPct; v0P = selV0Pct; v1P = selV1Pct;
+          } else {
+            const frac = m.endUs > 0 ? Math.min(1, t / m.endUs) : 0;
+            aP = m.aicPct * frac;
+            v0P = m.v0Pct * frac;
+            v1P = m.v1Pct * frac;
+          }
+          if (ref.aicVal) ref.aicVal.textContent = aP.toFixed(1);
+          if (ref.v0Val) ref.v0Val.textContent = v0P.toFixed(1);
+          if (ref.v1Val) ref.v1Val.textContent = v1P.toFixed(1);
+          if (ref.aicBar) ref.aicBar.style.width = aP.toFixed(1) + '%';
+          if (ref.v0Bar) ref.v0Bar.style.width = v0P.toFixed(1) + '%';
+          if (ref.v1Bar) ref.v1Bar.style.width = v1P.toFixed(1) + '%';
+        }
+      }
+
+      // Live working / done core count pill in top header
+      const activePill = document.getElementById('coreActivePill');
+      if (activePill) {
+        const utilPct = (coreTileMeta.activeCount / 32) * 100;
+        const pillTxt = workingCnt > 0
+          ? `WORKING ${workingCnt} / ${coreTileMeta.activeCount} 核 · 已完工 ${doneCnt}`
+          : (doneCnt > 0
+            ? `${coreTileMeta.activeCount} / 32 核 · 全部完工 (${utilPct.toFixed(1)}%)`
+            : `${coreTileMeta.activeCount} / 32 核 · ${utilPct.toFixed(1)}%`);
+        if (activePill.textContent !== pillTxt) activePill.textContent = pillTxt;
+      }
     }
 
     function renderFrame() {
