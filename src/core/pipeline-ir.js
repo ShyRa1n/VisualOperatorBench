@@ -357,22 +357,62 @@
   /**
    * Compute active events and per-buffer occupancy snapshot at a given timestamp `tUs`.
    */
+  const TENSOR_ROLE_COLORS = {
+    input_a:      { fill: '#e8f0fe', border: '#1a73e8', text: '#174ea6', label: '输入 A / Q' },
+    input_b:      { fill: '#e4f7fb', border: '#129eaf', text: '#007b83', label: '权重 B / K' },
+    weight:       { fill: '#e4f7fb', border: '#129eaf', text: '#007b83', label: '权重 W' },
+    bias:         { fill: '#fef7e0', border: '#f9ab00', text: '#b06000', label: '偏置 Bias' },
+    accum:        { fill: '#feefe3', border: '#e8710a', text: '#b06000', label: '累加 L0C' },
+    intermediate: { fill: '#f3e8fd', border: '#9334e6', text: '#7627bb', label: '中间态' },
+    output:       { fill: '#e6f4ea', border: '#1e8e3e', text: '#137333', label: '输出 Y/Out' },
+    index:        { fill: '#f1f3f4', border: '#5f6368', text: '#3c4043', label: '索引 Idx' },
+    sync:         { fill: '#fce8e6', border: '#d93025', text: '#a50e0e', label: '同步信号' }
+  };
+
+  function fmtBytes(bytes) {
+    const b = Number(bytes || 0);
+    if (!b || b <= 0) return '';
+    if (b >= 1048576) return (b / 1048576).toFixed(b % 1048576 === 0 ? 0 : 1) + ' MB';
+    if (b >= 1024) return (b / 1024).toFixed(b % 1024 === 0 ? 0 : 1) + ' KB';
+    return Math.round(b) + ' B';
+  }
+
   function sampleAtTime(version, tUs) {
     const events = version.events || [];
     const active = [];
     const activePaths = new Set();
     const activeUnits = new Set();
-    const activeLines = new Map(); // lineNo -> Set of laneIds
+    const activeLines = new Map();
     const stalled = [];
+    const bufferResidents = new Map();
+
+    const addResident = (unitId, ev, st) => {
+      if (!unitId) return;
+      if (!bufferResidents.has(unitId)) bufferResidents.set(unitId, []);
+      const list = bufferResidents.get(unitId);
+      if (list.some(x => x.tensorName === ev.tensorName && x.state === st)) return;
+      list.push({
+        tensorName: ev.tensorName || ev.opcode,
+        tensorRole: ev.tensorRole || 'intermediate',
+        bytes: ev.bytes || 0,
+        bankGroup: ev.bankGroup || '',
+        dtype: ev.dtype || '',
+        layout: ev.layout || '',
+        l2Policy: ev.l2Policy || '',
+        slot: ev.slot || 'PING',
+        state: st
+      });
+    };
 
     for (const ev of events) {
       if (tUs >= ev.startUs && tUs <= ev.startUs + ev.durUs) {
         const progress = ev.durUs > 0 ? Math.max(0, Math.min(1, (tUs - ev.startUs) / ev.durUs)) : 0.5;
-        const item = Object.assign({}, ev, { progress });
+        const bwGbs = (ev.bytes > 0 && ev.durUs > 0) ? (ev.bytes / (ev.durUs * 1000)) : null;
+        const item = Object.assign({}, ev, { progress, bwGbs });
         active.push(item);
         if (ev.pathId) activePaths.add(ev.pathId);
-        if (ev.srcMem) activeUnits.add(ev.srcMem);
-        if (ev.dstMem) activeUnits.add(ev.dstMem);
+        if (ev.srcMem) { activeUnits.add(ev.srcMem); addResident(ev.srcMem, ev, 'reading'); }
+        if (ev.dstMem) { activeUnits.add(ev.dstMem); addResident(ev.dstMem, ev, 'writing'); }
         if (ev.srcLine > 0) {
           if (!activeLines.has(ev.srcLine)) activeLines.set(ev.srcLine, []);
           activeLines.get(ev.srcLine).push(ev);
@@ -402,7 +442,7 @@
       'AIV2.UB': Math.max(8, Math.min(98, (res.ub1 || 42) + bump('AIV2.UB')))
     };
 
-    return { tUs, active, activePaths, activeUnits, activeLines, stalled, buffers };
+    return { tUs, active, activePaths, activeUnits, activeLines, stalled, buffers, bufferResidents };
   }
 
   /**
@@ -466,7 +506,14 @@
           durUs: safeDur,
           startCycle: Math.round(safeStart * freqGhz * 1000),
           durCycle: Math.max(1, Math.round(safeDur * freqGhz * 1000)),
-          bytes: Number(e.bytes || 0),
+          bytes: Number(e.bytes || e.data_bytes || 0),
+          tensorName: e.tensorName || e.tensor_name || e.tensor || '',
+          tensorRole: e.tensorRole || e.tensor_role || 'intermediate',
+          dtype: e.dtype || irInput.dtype || '',
+          layout: e.layout || '',
+          shapeTag: e.shapeTag || e.shape_tag || '',
+          bankGroup: e.bankGroup || e.bank_group || '',
+          l2Policy: e.l2Policy || e.l2_policy || '',
           pathId: e.pathId || e.path_id || lane.pathId,
           srcMem: e.srcMem || e.src_mem || 'OUT',
           dstMem: e.dstMem || e.dst_mem || 'AIC.L1',
@@ -540,6 +587,8 @@
     SCHEMA_VERSION: '2.0',
     LANES,
     DEFAULT_FREQ_GHZ,
+    TENSOR_ROLE_COLORS,
+    fmtBytes,
     unionDuration,
     analyzeVersion,
     sampleAtTime,

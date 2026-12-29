@@ -686,7 +686,7 @@ function buildHardwareWorkbenchHref(r,view='pipeline'){
   }))
   params.set('pmuKey',key)
  }catch(_){}
- return 'npu-workbench.html?'+params.toString()
+ return (view==='core'?'core-workbench.html?':'pipeline-workbench.html?')+params.toString()
 }
 function openHardwareWorkbenchForSample(r,view='pipeline'){
  location.href=buildHardwareWorkbenchHref(r,view)

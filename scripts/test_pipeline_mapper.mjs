@@ -123,23 +123,46 @@ assert.equal(pr3.semantics.source_us_not_used_for_operator_timing, true);
 const measured = pr3.mappings.filter(m => m.mapping_status === 'exact' && m.operator);
 assert.equal(measured.length, 5);
 
-// 7. Static HTML DOM ID & asset integrity verification
-const wbHtml = fs.readFileSync(path.join(root, 'npu-workbench.html'), 'utf-8');
-const wbIds = new Set([...wbHtml.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
-for (const rel of ['src/ui/pipeline-view.js', 'src/ui/core-view.js', 'src/ui/mapper-modal.js', 'src/pages/npu-workbench.js']) {
-  const src = fs.readFileSync(path.join(root, rel), 'utf-8');
-  for (const m of src.matchAll(/getElementById\(['"]([A-Za-z0-9_-]+)['"]\)/g)) {
-    assert.ok(wbIds.has(m[1]), `Missing DOM element #${m[1]} referenced in ${rel}`);
+// 7. Tensor identity, data volume (bytes), BankGroup & Buffer residency checks
+const richIr = PipelineIR.normalizeIR({
+  id: 'rich_data_ir',
+  operator: 'MatMulV3',
+  events: [
+    {
+      subcore: 'AIC', pipe: 'MTE2', opcode: 'LOAD_GM2L1',
+      start_us: 0.5, dur_us: 1.0, src_mem: 'OUT', dst_mem: 'AIC.L1',
+      tensor_name: 'B 权重块', tensor_role: 'weight', bytes: 32768,
+      bank_group: 'BG4-5', dtype: 'BF16', layout: 'NZ', l2_policy: 'L2 Bypass'
+    }
+  ]
+});
+const richSnap = PipelineIR.sampleAtTime(richIr.versions.ir_v1, 1.0);
+assert.equal(richSnap.active.length, 1);
+assert.equal(richSnap.active[0].tensorName, 'B 权重块');
+assert.equal(richSnap.active[0].bankGroup, 'BG4-5');
+assert.equal(PipelineIR.fmtBytes(richSnap.active[0].bytes), '32 KB');
+assert.ok(richSnap.bufferResidents.get('AIC.L1')?.length === 1);
+
+// 8. Standalone HTML DOM ID & static asset integrity verification
+function verifyHtmlPage(htmlFile, jsFiles) {
+  const html = fs.readFileSync(path.join(root, htmlFile), 'utf-8');
+  const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
+  for (const rel of jsFiles) {
+    const src = fs.readFileSync(path.join(root, rel), 'utf-8');
+    for (const m of src.matchAll(/getElementById\(['"]([A-Za-z0-9_-]+)['"]\)/g)) {
+      assert.ok(ids.has(m[1]), `Missing DOM element #${m[1]} in ${htmlFile} referenced by ${rel}`);
+    }
   }
-}
-for (const htmlFile of ['npu-workbench.html', 'index.html']) {
-  const content = fs.readFileSync(path.join(root, htmlFile), 'utf-8');
-  for (const m of content.matchAll(/(?:src|href)="([^"]+)"/g)) {
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const target = m[1].split(/[?#]/)[0];
     if (!target || target.startsWith('http') || target.startsWith('#')) continue;
     assert.ok(fs.existsSync(path.join(root, target)), `Missing static asset ${target} referenced in ${htmlFile}`);
   }
 }
+
+verifyHtmlPage('pipeline-workbench.html', ['src/ui/pipeline-view.js', 'src/ui/mapper-modal.js', 'src/ui/workbench-drawer.js', 'src/pages/pipeline-page.js']);
+verifyHtmlPage('core-workbench.html', ['src/ui/core-view.js', 'src/ui/mapper-modal.js', 'src/ui/workbench-drawer.js', 'src/pages/core-page.js']);
+verifyHtmlPage('index.html', []);
 
 console.log('ALL TESTS PASSED:', {
   archUnits: arch.units.length,

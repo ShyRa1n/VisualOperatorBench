@@ -489,7 +489,7 @@
     for (let i = 0; i < rawLines.length; i++) {
       const line = rawLines[i];
       const kv = {};
-      for (const m of line.matchAll(/\b(t|start|start_us|start_cycle|dur|dur_us|dur_cycle|line|src_line|bytes|stall|subcore|core|dst|src|slot)=([^\s,;]+)/gi)) {
+      for (const m of line.matchAll(/\b(t|start|start_us|start_cycle|dur|dur_us|dur_cycle|line|src_line|bytes|stall|subcore|core|dst|src|slot|tensor|tensor_name|bg|bankgroup|bank_group|dtype|layout)=([^\s,;]+)/gi)) {
         kv[m[1].toLowerCase()] = m[2];
       }
       const pcMatch = line.match(/\b(0x[0-9a-fA-F]+)\b/);
@@ -497,7 +497,7 @@
       let cleaned = line
         .replace(/\b0x[0-9a-fA-F]+\b/g, ' ')
         .replace(/\[[^\]]+\]/g, ' ')
-        .replace(/\b(?:t|start|start_us|start_cycle|dur|dur_us|dur_cycle|line|src_line|bytes|stall|subcore|core|dst|src|slot)=[^\s,;]+/gi, ' ')
+        .replace(/\b(?:t|start|start_us|start_cycle|dur|dur_us|dur_cycle|line|src_line|bytes|stall|subcore|core|dst|src|slot|tensor|tensor_name|bg|bankgroup|bank_group|dtype|layout)=[^\s,;]+/gi, ' ')
         .replace(/@(\d+(?:\.\d+)?)/, (_, num) => { kv.at = num; return ' '; })
         .trim();
       const tokens = cleaned.split(/[\s,;]+/).filter(Boolean);
@@ -549,6 +549,10 @@
         dstMem: kv.dst || null,
         srcMem: kv.src || null,
         bytes: kv.bytes ? parseInt(kv.bytes, 10) : 0,
+        tensorName: kv.tensor || kv.tensor_name || '',
+        bankGroup: kv.bg || kv.bankgroup || kv.bank_group || '',
+        dtype: kv.dtype || '',
+        layout: kv.layout || '',
         stallCycles: kv.stall ? parseInt(kv.stall, 10) : 0,
         slot: kv.slot ? kv.slot.toUpperCase() : null
       });
@@ -582,6 +586,82 @@
     const idx = pipeCursor.get(key) || 0;
     pipeCursor.set(key, idx + 1);
     return pool[idx % pool.length].line;
+  }
+
+  /**
+   * Operator-agnostic data-identity inference helper.
+   * Extracts explicit tensor_name/bank_group/bytes if provided in IR/Trace,
+   * otherwise infers semantic tensor identity from opcode args or aligned source code
+   * (never fabricating BankGroup unless explicitly provided or present in hardware args).
+   */
+  function inferDataIdentity(raw, resolved, sourceLineText) {
+    const combined = `${raw.tensorName || raw.tensor_name || ''} ${raw.args || ''} ${raw.opcode || raw.op || ''} ${sourceLineText || ''}`;
+    const upper = combined.toUpperCase();
+
+    let tensorName = raw.tensorName || raw.tensor_name || raw.tensor || '';
+    let tensorRole = raw.tensorRole || raw.tensor_role || '';
+    let dtype = raw.dtype || '';
+    let layout = raw.layout || '';
+    let shapeTag = raw.shapeTag || raw.shape_tag || '';
+    let bankGroup = raw.bankGroup || raw.bank_group || '';
+    let l2Policy = raw.l2Policy || raw.l2_policy || '';
+    let bytes = Number(raw.bytes || raw.data_bytes || 0);
+
+    // Extract explicit len=16KB / bytes=32768 / bg=BG0-1 / L2Bypass from args if present
+    if (!bytes) {
+      const kbMatch = combined.match(/len\s*=\s*(\d+(?:\.\d+)?)\s*KB/i);
+      const bMatch = combined.match(/len\s*=\s*(\d+)\s*B\b/i);
+      if (kbMatch) bytes = Math.round(parseFloat(kbMatch[1]) * 1024);
+      else if (bMatch) bytes = parseInt(bMatch[1], 10);
+    }
+    if (!bankGroup) {
+      const bgMatch = combined.match(/\b(BG\d+(?:[-–]\d+)?|BankGroup\s*\d+|Bank\s*\d+(?:[-–]\d+)?)\b/i);
+      if (bgMatch) bankGroup = bgMatch[1].replace(/\s+/g, '');
+    }
+    if (!l2Policy && /bypass|cache_modifier.*\.cg/i.test(combined)) {
+      l2Policy = 'L2 Bypass';
+    }
+    if (!dtype) {
+      const dtM = upper.match(/\b(BF16|FP16|FP32|F32|FP8|INT8|INT32)\b/);
+      if (dtM) dtype = dtM[1] === 'F32' ? 'FP32' : dtM[1];
+    }
+    if (!layout) {
+      const lyM = upper.match(/\b(FRACTAL_NZ|FRACTAL_Z|NZ|ND)\b/);
+      if (lyM) layout = lyM[1];
+    }
+
+    // Infer semantic tensor name & role when not explicitly provided
+    if (!tensorName) {
+      if (/GM_IDX|INDICES|SPARSE_IDX/i.test(combined))      { tensorName = 'SparseIdx'; tensorRole = 'index'; }
+      else if (/GM_Q|Q_TILE|Q_L0A|\bQGM\b/i.test(combined)) { tensorName = 'Q 矩阵';    tensorRole = 'input_a'; }
+      else if (/GM_KV|KV_CACHE|K_L0B|\bKGM\b/i.test(combined)){ tensorName = 'KV Cache'; tensorRole = 'input_b'; }
+      else if (/GM_V|V_L0B|V_UB|\bVGM\b/i.test(combined))   { tensorName = 'V 矩阵';    tensorRole = 'input_b'; }
+      else if (/GM_A|L1_A|L0A|A1LOCAL|\bAGM\b/i.test(combined)){ tensorName = 'A 激活块'; tensorRole = 'input_a'; }
+      else if (/GM_B|L1_B|L0B|B1LOCAL|\bBGM\b|WEIGHT/i.test(combined)){ tensorName = 'B 权重块'; tensorRole = 'weight'; }
+      else if (/BT_BUF|BIAS/i.test(combined))               { tensorName = 'Bias 偏置'; tensorRole = 'bias'; }
+      else if (/GM_OUT|OUTGM|YGM|COPY_UB2GM|FIXP_L0C2GM|CGM/i.test(combined)){ tensorName = 'Out 输出'; tensorRole = 'output'; }
+      else if (/FIXP_L0C2UB|UBSCORE|QK|SCORE/i.test(combined)){ tensorName = 'QK 中间态'; tensorRole = 'intermediate'; }
+      else if (/VEXP|PROB|SOFTMAX/i.test(combined))         { tensorName = 'Softmax P'; tensorRole = 'intermediate'; }
+      else if (/RSQRT|RMS|NORM/i.test(combined))            { tensorName = 'Rstd / Norm'; tensorRole = 'intermediate'; }
+      else if (/GM_X|XGM|XLOCAL/i.test(combined))           { tensorName = 'X 输入';    tensorRole = 'input_a'; }
+      else if (resolved.pipe === 'CUBE')                    { tensorName = 'L0C 累加块'; tensorRole = 'accum'; }
+      else if (resolved.pipe === 'FIXP_GM')                 { tensorName = 'C 输出块';  tensorRole = 'output'; }
+      else if (resolved.pipe === 'FIXP_UB')                 { tensorName = 'L0C→UB 块'; tensorRole = 'intermediate'; }
+      else if (resolved.pipe === 'MTE2')                    { tensorName = resolved.subcore === 'AIC' ? 'L1 输入Tile' : 'UB 输入Tile'; tensorRole = 'input_a'; }
+      else if (resolved.pipe === 'MTE1')                    { tensorName = 'L0 分块Tile'; tensorRole = 'input_a'; }
+      else if (resolved.pipe === 'MTE3')                    { tensorName = 'UB 输出Tile'; tensorRole = 'output'; }
+      else if (resolved.pipe === 'VECTOR')                  { tensorName = 'UB 向量中间态'; tensorRole = 'intermediate'; }
+      else                                                  { tensorName = 'Sync / Ctrl'; tensorRole = 'sync'; }
+    }
+    if (!tensorRole) {
+      tensorRole = resolved.pipe === 'CUBE' ? 'accum'
+        : (resolved.pipe === 'MTE3' || resolved.pipe === 'FIXP_GM') ? 'output'
+        : resolved.pipe === 'SCALAR' ? 'sync'
+        : resolved.pipe === 'VECTOR' || resolved.pipe === 'FIXP_UB' ? 'intermediate'
+        : 'input_a';
+    }
+
+    return { tensorName, tensorRole, dtype, layout, shapeTag, bankGroup, l2Policy, bytes };
   }
 
   /**
@@ -651,6 +731,8 @@
         });
       }
 
+      const srcLineObj = sourceMap.lines[srcLine - 1];
+      const dataInfo = inferDataIdentity(r, resolved, srcLineObj ? srcLineObj.text : '');
       const ev = {
         id: i,
         laneId: resolved.laneId,
@@ -662,7 +744,14 @@
         durUs: safeDur,
         startCycle: Math.round(safeStart * freqGhz * 1000),
         durCycle: Math.max(1, Math.round(safeDur * freqGhz * 1000)),
-        bytes: Number(r.bytes || 0),
+        bytes: dataInfo.bytes,
+        tensorName: dataInfo.tensorName,
+        tensorRole: dataInfo.tensorRole,
+        dtype: dataInfo.dtype || (cfg.meta && cfg.meta.dtype) || 'BF16',
+        layout: dataInfo.layout,
+        shapeTag: dataInfo.shapeTag,
+        bankGroup: dataInfo.bankGroup,
+        l2Policy: dataInfo.l2Policy,
         pathId: resolved.pathId,
         srcMem: resolved.srcMem,
         dstMem: resolved.dstMem,
@@ -783,6 +872,17 @@
           opcode: isaLine.op || laneSpec.short,
           args: isaLine.args || ''
         });
+        const srcLineObj = sourceMap.lines[(srcLine || 1) - 1];
+        const dataInfo = inferDataIdentity(
+          { opcode: isaLine.op || laneSpec.short, args: isaLine.args || '' },
+          resolved,
+          srcLineObj ? srcLineObj.text : ''
+        );
+        const defaultBytes = laneSpec.pipe === 'MTE2' ? 32768
+          : laneSpec.pipe === 'MTE1' ? 16384
+          : laneSpec.pipe === 'MTE3' ? 16384
+          : (laneSpec.pipe === 'FIXP_GM' || laneSpec.pipe === 'FIXP_UB') ? 16384
+          : 0;
         const isWait = /WAIT|BAR|SYNC/i.test(isaLine.op || '');
         return {
           id: idx,
@@ -795,7 +895,14 @@
           durUs,
           startCycle: Math.round(startUs * freqGhz * 1000),
           durCycle: Math.max(1, Math.round(durUs * freqGhz * 1000)),
-          bytes: 0,
+          bytes: dataInfo.bytes || defaultBytes,
+          tensorName: dataInfo.tensorName,
+          tensorRole: dataInfo.tensorRole,
+          dtype: dataInfo.dtype || 'BF16',
+          layout: dataInfo.layout || '',
+          shapeTag: dataInfo.shapeTag || '',
+          bankGroup: dataInfo.bankGroup || '',
+          l2Policy: dataInfo.l2Policy || '',
           pathId: resolved.pathId,
           srcMem: resolved.srcMem,
           dstMem: resolved.dstMem,
@@ -1044,13 +1151,13 @@
           const m1 = Math.max(0.04, step * Math.min(0.82, rMte1));
           const cu = Math.max(0.06, step * Math.min(0.96, rMac));
           list.push({ subcore: 'AIC', pipe: 'SCALAR', opcode: 'SET_FLAG', args: 'PIPE_S -> PIPE_MTE2', startUs: base, durUs: step * 0.06 });
-          list.push({ subcore: 'AIC', pipe: 'MTE2', opcode: 'LOAD_GM2L1', args: `L1_A[${k % 2}], GM_A`, startUs: base + step * 0.03, durUs: m2 * 0.55, bytes: 32768 });
-          list.push({ subcore: 'AIC', pipe: 'MTE2', opcode: 'LOAD_GM2L1', args: `L1_B[${k % 2}], GM_B (L2Bypass)`, startUs: base + step * 0.03 + m2 * 0.45, durUs: m2 * 0.55, bytes: 32768 });
-          list.push({ subcore: 'AIC', pipe: 'MTE1', opcode: 'LOAD_L12L0', args: `L0A, L0B, L1[${k % 2}]`, startUs: base + m2 * 0.7, durUs: m1, bytes: 32768 });
-          list.push({ subcore: 'AIC', pipe: 'CUBE', opcode: 'MMAD.BF16', args: `L0C[${k % 2}], L0A, L0B`, startUs: base + m2 * 0.7 + m1 * 0.5, durUs: cu, stallCycles: optFactor > 1 ? Math.round(step * 95) : 0 });
+          list.push({ subcore: 'AIC', pipe: 'MTE2', opcode: 'LOAD_GM2L1', args: `L1_A[${k % 2}], GM_A`, startUs: base + step * 0.03, durUs: m2 * 0.55, bytes: 32768, tensorName: 'A 激活块', tensorRole: 'input_a', bankGroup: k % 2 === 0 ? 'BG0-1' : 'BG2-3', dtype: 'BF16', layout: 'ND' });
+          list.push({ subcore: 'AIC', pipe: 'MTE2', opcode: 'LOAD_GM2L1', args: `L1_B[${k % 2}], GM_B (L2Bypass)`, startUs: base + step * 0.03 + m2 * 0.45, durUs: m2 * 0.55, bytes: 32768, tensorName: 'B 权重块', tensorRole: 'weight', bankGroup: k % 2 === 0 ? 'BG4-5' : 'BG6-7', l2Policy: 'L2 Bypass', dtype: 'BF16', layout: 'NZ' });
+          list.push({ subcore: 'AIC', pipe: 'MTE1', opcode: 'LOAD_L12L0', args: `L0A, L0B, L1[${k % 2}]`, startUs: base + m2 * 0.7, durUs: m1, bytes: 32768, tensorName: k % 2 === 0 ? 'A→L0A 分块' : 'B→L0B 分块', tensorRole: k % 2 === 0 ? 'input_a' : 'weight', bankGroup: k % 2 === 0 ? 'BG0-1' : 'BG4-5', dtype: 'BF16' });
+          list.push({ subcore: 'AIC', pipe: 'CUBE', opcode: 'MMAD.BF16', args: `L0C[${k % 2}], L0A, L0B`, startUs: base + m2 * 0.7 + m1 * 0.5, durUs: cu, bytes: 65536, tensorName: 'C 累加矩阵 (FP32)', tensorRole: 'accum', bankGroup: 'L0C-B0', dtype: 'FP32', stallCycles: optFactor > 1 ? Math.round(step * 95) : 0 });
           if (k === tiles - 1 || k % 3 === 2) {
             const fp = Math.max(0.05, step * Math.min(0.65, Math.max(0.22, rFixp)));
-            list.push({ subcore: 'AIC', pipe: 'FIXP_GM', opcode: 'FIXP_L0C2GM', args: `GM_C, L0C[${k % 2}]`, startUs: base + m2 * 0.7 + m1 * 0.5 + cu * 0.85, durUs: fp, bytes: 65536 });
+            list.push({ subcore: 'AIC', pipe: 'FIXP_GM', opcode: 'FIXP_L0C2GM', args: `GM_C, L0C[${k % 2}]`, startUs: base + m2 * 0.7 + m1 * 0.5 + cu * 0.85, durUs: fp, bytes: 65536, tensorName: 'Out 输出矩阵', tensorRole: 'output', bankGroup: 'BG0-3', dtype: 'BF16', layout: 'ND' });
           }
         }
       }
@@ -1118,32 +1225,32 @@
    */
   const SAMPLE_TRACES = {
     matmul_v3: [
-      '# 格式支持: JSON / JSONL / CSV / ASM 文本（算子无关）',
+      '# 格式支持: JSON / JSONL / CSV / ASM 文本（可附带 tensor / bytes / bg 等数据元数据）',
       '0x1000 [AIC.SCALAR] SET_FLAG t=0.05 dur=0.10 line=16',
-      '0x1008 [AIC.MTE2] LOAD_GM2L1 t=0.12 dur=0.95 dst=AIC.L1 bytes=32768 line=26',
-      '0x1010 [AIC.MTE2] LOAD_GM2L1 t=0.95 dur=0.92 dst=AIC.L1 bytes=32768 line=27',
-      '0x1018 [AIC.MTE1] LOAD_L12L0 t=1.10 dur=0.55 dst=AIC.L0A bytes=16384 line=34',
-      '0x1020 [AIC.MTE1] LOAD_L12L0 t=1.68 dur=0.52 dst=AIC.L0B bytes=16384 line=35',
-      '0x1028 [AIC.CUBE] MMAD.BF16 t=1.80 dur=1.45 dst=AIC.L0C line=41',
-      '0x1030 [AIC.MTE2] LOAD_GM2L1 t=1.95 dur=0.90 dst=AIC.L1 bytes=32768 line=26',
-      '0x1038 [AIC.MTE1] LOAD_L12L0 t=2.88 dur=0.52 dst=AIC.L0A bytes=16384 line=34',
-      '0x1040 [AIC.CUBE] MMAD.BF16 t=3.32 dur=1.48 dst=AIC.L0C stall=120 line=41',
-      '0x1048 [AIC.FIXP_GM] FIXP_L0C2GM t=4.85 dur=0.68 dst=OUT bytes=65536 line=46'
+      '0x1008 [AIC.MTE2] LOAD_GM2L1 t=0.12 dur=0.95 dst=AIC.L1 tensor=A_激活块 bytes=32768 bg=BG0-1 dtype=BF16 line=26',
+      '0x1010 [AIC.MTE2] LOAD_GM2L1 t=0.95 dur=0.92 dst=AIC.L1 tensor=B_权重块 bytes=32768 bg=BG4-5 dtype=BF16 layout=NZ line=27',
+      '0x1018 [AIC.MTE1] LOAD_L12L0 t=1.10 dur=0.55 dst=AIC.L0A tensor=A_L0A_Tile bytes=16384 bg=BG0-1 line=34',
+      '0x1020 [AIC.MTE1] LOAD_L12L0 t=1.68 dur=0.52 dst=AIC.L0B tensor=B_L0B_Tile bytes=16384 bg=BG4-5 line=35',
+      '0x1028 [AIC.CUBE] MMAD.BF16 t=1.80 dur=1.45 dst=AIC.L0C tensor=C_累加矩阵 bytes=65536 dtype=FP32 line=41',
+      '0x1030 [AIC.MTE2] LOAD_GM2L1 t=1.95 dur=0.90 dst=AIC.L1 tensor=A_激活块 bytes=32768 bg=BG2-3 line=26',
+      '0x1038 [AIC.MTE1] LOAD_L12L0 t=2.88 dur=0.52 dst=AIC.L0A tensor=A_L0A_Tile bytes=16384 bg=BG2-3 line=34',
+      '0x1040 [AIC.CUBE] MMAD.BF16 t=3.32 dur=1.48 dst=AIC.L0C tensor=C_累加矩阵 bytes=65536 stall=120 line=41',
+      '0x1048 [AIC.FIXP_GM] FIXP_L0C2GM t=4.85 dur=0.68 dst=OUT tensor=Out_输出矩阵 bytes=65536 bg=BG0-3 dtype=BF16 line=46'
     ].join('\n'),
     flash_fusion: [
-      '# Mix AIC + 2×AIV 融合算子示例（含 FixPipe -> UB 直通与 SSBuf 跨核同步）',
-      '0x2000 [AIC.MTE2] LOAD_GM2L1 t=0.10 dur=0.88 dst=AIC.L1 bytes=32768 line=9',
-      '0x2008 [AIC.MTE1] LOAD_L12L0 t=0.72 dur=0.42 dst=AIC.L0A bytes=16384 line=11',
-      '0x2010 [AIC.CUBE] MMAD.BF16 t=1.05 dur=1.18 dst=AIC.L0C line=13',
-      '0x2018 [AIC.FIXP_UB] FIXP_L0C2UB t=2.24 dur=0.54 dst=AIV1.UB bytes=16384 line=14',
-      '0x2020 [AIC.SCALAR] CROSS_CORE_SET_FLAG t=2.78 dur=0.08 dst=SSBuf line=15',
-      '0x2028 [AIV1.SCALAR] CROSS_CORE_WAIT_FLAG t=2.65 dur=0.22 dst=SSBuf stall=180 line=17',
-      '0x2030 [AIV2.SCALAR] CROSS_CORE_WAIT_FLAG t=2.68 dur=0.22 dst=SSBuf stall=180 line=17',
-      '0x2038 [AIV1.VECTOR] VEXP.F32 t=2.88 dur=0.92 dst=AIV1.SFU line=20',
-      '0x2040 [AIV2.VECTOR] VADD.REDUCE t=2.92 dur=0.88 dst=AIV2.VECTOR line=21',
-      '0x2048 [AIV1.MTE2] COPY_GM2UB t=3.10 dur=0.58 dst=AIV1.UB bytes=16384 line=24',
-      '0x2050 [AIV1.MTE3] COPY_UB2GM t=3.88 dur=0.52 dst=OUT bytes=16384 line=26',
-      '0x2058 [AIV2.MTE3] COPY_UB2GM t=3.92 dur=0.50 dst=OUT bytes=16384 line=26'
+      '# Mix AIC + 2×AIV 融合算子示例（含数据身份、数据量、BankGroup 与 FixPipe -> UB 直通）',
+      '0x2000 [AIC.MTE2] LOAD_GM2L1 t=0.10 dur=0.88 dst=AIC.L1 tensor=K_Cache块 bytes=32768 bg=BG0-1 dtype=BF16 line=9',
+      '0x2008 [AIC.MTE1] LOAD_L12L0 t=0.72 dur=0.42 dst=AIC.L0A tensor=Q_K_L0块 bytes=16384 bg=BG0-1 line=11',
+      '0x2010 [AIC.CUBE] MMAD.BF16 t=1.05 dur=1.18 dst=AIC.L0C tensor=QK_Score bytes=32768 dtype=FP32 line=13',
+      '0x2018 [AIC.FIXP_UB] FIXP_L0C2UB t=2.24 dur=0.54 dst=AIV1.UB tensor=QK_Score bytes=16384 bg=BG0-1 dtype=FP32 line=14',
+      '0x2020 [AIC.SCALAR] CROSS_CORE_SET_FLAG t=2.78 dur=0.08 dst=SSBuf tensor=Sync_C2V line=15',
+      '0x2028 [AIV1.SCALAR] CROSS_CORE_WAIT_FLAG t=2.65 dur=0.22 dst=SSBuf tensor=Wait_C2V stall=180 line=17',
+      '0x2030 [AIV2.SCALAR] CROSS_CORE_WAIT_FLAG t=2.68 dur=0.22 dst=SSBuf tensor=Wait_C2V stall=180 line=17',
+      '0x2038 [AIV1.VECTOR] VEXP.F32 t=2.88 dur=0.92 dst=AIV1.SFU tensor=Prob_P块 bytes=16384 bg=BG2-3 dtype=FP32 line=20',
+      '0x2040 [AIV2.VECTOR] VADD.REDUCE t=2.92 dur=0.88 dst=AIV2.VECTOR tensor=RowSum_L bytes=8192 bg=BG4-5 dtype=FP32 line=21',
+      '0x2048 [AIV1.MTE2] COPY_GM2UB t=3.10 dur=0.58 dst=AIV1.UB tensor=V_Cache块 bytes=16384 bg=BG6-7 dtype=BF16 line=24',
+      '0x2050 [AIV1.MTE3] COPY_UB2GM t=3.88 dur=0.52 dst=OUT tensor=Attn_Out bytes=16384 bg=BG0-1 dtype=BF16 line=26',
+      '0x2058 [AIV2.MTE3] COPY_UB2GM t=3.92 dur=0.50 dst=OUT tensor=Attn_Out bytes=16384 bg=BG2-3 dtype=BF16 line=26'
     ].join('\n'),
     rmsnorm_vector: [
       '# 纯 Vector 算子示例（2×AIV 对称分块）',
