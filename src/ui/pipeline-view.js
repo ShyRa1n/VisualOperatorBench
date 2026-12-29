@@ -99,6 +99,7 @@
    */
   function create(host) {
     const simpleHitBoxes = { A: [], B: [] };
+    const laneHeat = { A: new Float32Array(LANES.length), B: new Float32Array(LANES.length) };
     let dragState = null;
     let cachedAnA = null;
     let cachedAnB = null;
@@ -393,9 +394,10 @@
             const dTag = diffTagFn ? diffTagFn(a) : '';
             return `
               <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="${escHtml(unitKey)}" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-alert-title="${escHtml(a.title)}" title="点击聚焦关联硬件泳道">
+                <div class="alert-flow-bar"><i></i></div>
                 <div class="alert-top">
                   <span class="alert-idx">告警${idx + 1}</span>
-                  <span class="alert-live-pill">▶ 命中</span>
+                  <span class="alert-live-pill">▶ 流动中</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
@@ -432,9 +434,10 @@
             const bEnd = a.breakEndUs != null ? a.breakEndUs.toFixed(4) : '';
             return `
               <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="PIPELINE" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-break-start="${bStart}" data-break-end="${bEnd}" data-alert-title="${escHtml(a.title)}" title="点击跳转至流水断连时刻或木桶核">
+                <div class="alert-flow-bar"><i data-role="break-fill"></i></div>
                 <div class="alert-top">
                   <span class="alert-idx">${prefix}</span>
-                  <span class="alert-live-pill">▶ 断连中</span>
+                  <span class="alert-live-pill" data-role="break-pill">▶ 断连中</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
@@ -871,6 +874,13 @@
       const snap = PipelineIR.sampleAtTime(pVer, state.playhead);
       const activeLaneSet = new Set(snap.active.map(e => e.laneId));
 
+      // Smooth activity envelope per lane (eliminates harsh strobe flashing on short AIV1/AIV2 bursts -> continuous flow!)
+      const heatArr = laneHeat[trackKey] || laneHeat.B;
+      for (let i = 0; i < LANES.length; i++) {
+        if (activeLaneSet.has(i)) heatArr[i] = 1.0;
+        else heatArr[i] = state.playing ? Math.max(0, heatArr[i] - 0.045) : 0;
+      }
+
       const sc = Math.min((w - 8) / ARCH.width, (h - 8) / ARCH.height);
       const offX = (w - ARCH.width * sc) / 2;
       const offY = (h - ARCH.height * sc) / 2;
@@ -909,29 +919,59 @@
         ctx.restore();
       }
 
-      // 2. Datapaths: Crisp PCB-style orthogonal buses (zero muddy glow!)
+      // 2. Datapaths: Continuously Flowing Animated Data Streams (AIC + AIV1 + AIV2)
       for (const edge of ARCH.edges) {
         const pct = Math.max(...edge.lanes.map(l => an.laneUtilPct[l] || 0));
-        const isLive = edge.lanes.some(l => activeLaneSet.has(l));
+        const heat = Math.max(...edge.lanes.map(l => heatArr[l] || 0));
+        const isLive = heat > 0.08;
         const isFocused = edge.lanes.includes(state.focusedLane);
-        const lineW = isLive || isFocused ? 2.1 : (edge.group === 'sync' ? 1.15 : 1.35);
+        const lineW = isLive || isFocused ? 2.0 : (edge.group === 'sync' ? 1.15 : 1.3);
 
         ctx.save();
-        ctx.globalAlpha = isLive || isFocused ? 0.95 : (pct > 1 ? 0.42 : 0.22);
-        if (edge.group === 'sync' && !isLive) ctx.setLineDash([3, 3]);
-        drawPolylineArrow(ctx, edge.points, isLive || isFocused ? edge.color : '#80868b', lineW, isLive ? 6.5 : 5, edge.bidirectional);
-        ctx.setLineDash([]);
+        if (isLive || isFocused) {
+          // Soft bus conduit glow
+          ctx.globalAlpha = 0.16 * Math.max(0.5, heat);
+          ctx.strokeStyle = edge.color;
+          ctx.lineWidth = 5.2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(edge.points[0][0], edge.points[0][1]);
+          for (let i = 1; i < edge.points.length; i++) ctx.lineTo(edge.points[i][0], edge.points[i][1]);
+          ctx.stroke();
 
-        // Clean traveling data beads on active buses
-        if (isLive) {
-          for (const offset of [0, 0.5]) {
-            const pt = samplePolyline(edge.points, (state.animPhase * 0.72 + offset) % 1);
-            ctx.globalAlpha = 1;
+          // Marching flowing stream dashes along exact dataflow direction
+          ctx.globalAlpha = 0.45 + 0.55 * heat;
+          ctx.setLineDash([7, 5]);
+          ctx.lineDashOffset = -(state.animPhase * 38);
+          drawPolylineArrow(ctx, edge.points, edge.color, lineW, 6.5, edge.bidirectional);
+          ctx.setLineDash([]);
+
+          // Flowing comet packets gliding smoothly along the entire path
+          const pktCount = edge.points.length > 2 ? 3 : 2;
+          for (let k = 0; k < pktCount; k++) {
+            const baseT = (state.animPhase * 0.85 + k / pktCount) % 1;
+            // Comet tail
+            for (let tail = 2; tail >= 1; tail--) {
+              const tt = Math.max(0, baseT - tail * 0.06);
+              const tp = samplePolyline(edge.points, tt);
+              ctx.globalAlpha = (0.35 / tail) * heat;
+              ctx.fillStyle = edge.color;
+              ctx.beginPath(); ctx.arc(tp.x, tp.y, 2.5 - tail * 0.5, 0, Math.PI * 2); ctx.fill();
+            }
+            // Bright packet head
+            const pt = samplePolyline(edge.points, baseT);
+            ctx.globalAlpha = Math.min(1, 0.35 + heat * 0.65);
             ctx.fillStyle = '#ffffff';
             ctx.strokeStyle = edge.color;
-            ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.lineWidth = 1.9;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           }
+        } else {
+          ctx.globalAlpha = pct > 1 ? 0.40 : 0.20;
+          if (edge.group === 'sync') ctx.setLineDash([3, 3]);
+          drawPolylineArrow(ctx, edge.points, '#80868b', lineW, 5, edge.bidirectional);
+          ctx.setLineDash([]);
         }
 
         if (edge.label) {
@@ -953,7 +993,7 @@
         ctx.restore();
       }
 
-      // 3. Hardware Units: Clean Material 3 Tonal Cards (NO fuzzy neon shadowBlur!)
+      // 3. Hardware Units: Clean Material 3 Tonal Cards with smooth flow sheen (zero strobe flash!)
       const hits = [];
       const palette = {
         gm:      { idleBg: '#f1f8f9', liveBg: '#e4f7fb', accent: '#007b83', fg: '#004d52' },
@@ -968,14 +1008,14 @@
       for (const node of ARCH.nodes) {
         const [x, y, nw, nh] = node.rect;
         const pct = Math.max(...node.lanes.map(l => an.laneUtilPct[l] || 0));
-        const isLive = node.lanes.some(l => activeLaneSet.has(l));
+        const heat = Math.max(...node.lanes.map(l => heatArr[l] || 0));
+        const isLive = heat > 0.08;
         const isFocused = node.lanes.includes(state.focusedLane);
         const pal = palette[node.kind] || palette.scalar;
         const highlighted = isLive || isFocused;
 
         ctx.save();
-        // Subtle crisp elevation shadow (Google M3 style, zero neon haze)
-        ctx.shadowColor = highlighted ? 'rgba(60,64,67,0.16)' : 'rgba(60,64,67,0.06)';
+        ctx.shadowColor = highlighted ? 'rgba(60,64,67,0.14)' : 'rgba(60,64,67,0.06)';
         ctx.shadowBlur = highlighted ? 5 : 2;
         ctx.shadowOffsetY = highlighted ? 2 : 1;
         ctx.fillStyle = highlighted ? pal.liveBg : pal.idleBg;
@@ -985,8 +1025,21 @@
         ctx.fill(); ctx.stroke();
         ctx.restore();
 
-        // Crisp top-right live pulse dot on active units
+        // Flowing internal shimmer sweep inside active hardware units (UB1, UB2, VECTOR, CUBE, L1, FixP...)
         if (isLive && node.kind !== 'gm' && node.kind !== 'sync') {
+          ctx.save();
+          drawRoundRect(ctx, x + 1, y + 1, nw - 2, nh - 2, 7);
+          ctx.clip();
+          const sweepX = x - nw * 0.4 + ((state.animPhase * 0.65) % 1) * (nw * 1.8);
+          const grad = ctx.createLinearGradient(sweepX - 24, y, sweepX + 24, y);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(0.5, 'rgba(255,255,255,0.48)');
+          grad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(x, y, nw, nh);
+          ctx.restore();
+
+          // Crisp top-right live pulse dot
           ctx.fillStyle = pal.accent;
           ctx.beginPath(); ctx.arc(x + nw - 6.5, y + 6.5, 2.7, 0, Math.PI * 2); ctx.fill();
         }
@@ -1270,6 +1323,11 @@
 
       const timeEl = document.getElementById('alertLiveTime');
       if (timeEl) timeEl.textContent = (useHover ? '悬停 ' : 't = ') + fmtTime(t);
+      const progBar = document.getElementById('alertLiveProgressBar');
+      if (progBar) {
+        const pct = Math.max(0, Math.min(100, (t / Math.max(0.001, state.totalSpan)) * 100));
+        progBar.style.width = pct.toFixed(2) + '%';
+      }
 
       const activeUnits = new Set();
       const activeOps = [];
@@ -1280,10 +1338,21 @@
         } else {
           activeOps.push(`${LANES[hoveredTrackInfo.laneId].full} (空隙)`);
         }
-      } else if (mainSnap && mainSnap.active) {
-        for (const ev of mainSnap.active) {
-          for (const u of (LANE_TO_HW_UNITS[ev.laneId] || [])) activeUnits.add(u);
-          if (activeOps.length < 3) activeOps.push(`${LANES[ev.laneId].subcore}.${LANES[ev.laneId].short}`);
+      } else {
+        // Use smoothed laneHeat so bottom alert cards flow continuously instead of strobing on short bursts!
+        const activeHeat = laneHeat[state.pipeActiveVer === 'A' ? 'A' : 'B'];
+        if (activeHeat) {
+          for (let lid = 0; lid < LANES.length; lid++) {
+            if (activeHeat[lid] > 0.12) {
+              for (const u of (LANE_TO_HW_UNITS[lid] || [])) activeUnits.add(u);
+            }
+          }
+        }
+        if (mainSnap && mainSnap.active) {
+          for (const ev of mainSnap.active) {
+            for (const u of (LANE_TO_HW_UNITS[ev.laneId] || [])) activeUnits.add(u);
+            if (activeOps.length < 3) activeOps.push(`${LANES[ev.laneId].subcore}.${LANES[ev.laneId].short}`);
+          }
         }
       }
 
@@ -1294,7 +1363,7 @@
       const hitHwTitles = [];
       const hitUnits = new Set();
 
-      // Match active cards against current timestamp / active hardware units
+      // Match active cards against current timestamp / active hardware units + update break sweep fill!
       const cards = colsEl.querySelectorAll('.alert-item[data-hw-unit]');
       const cardStates = [];
       cards.forEach((card) => {
@@ -1306,10 +1375,18 @@
         if (unit === 'PIPELINE') {
           if (bs !== '' && be !== '') {
             const s = Number(bs), e = Number(be);
+            const fillEl = card.querySelector('[data-role="break-fill"]');
+            const pillEl = card.querySelector('[data-role="break-pill"]');
             if (t >= s && t <= e) {
               isHit = true;
+              const prog = e > s ? Math.max(0, Math.min(100, ((t - s) / (e - s)) * 100)) : 100;
+              if (fillEl) fillEl.style.width = prog.toFixed(1) + '%';
+              if (pillEl) pillEl.textContent = `▶ 断连 ${prog.toFixed(0)}%`;
               hitBreaks.push(card.dataset.alertTitle || '流水断连');
               hitUnits.add('PIPELINE');
+            } else {
+              if (fillEl) fillEl.style.width = t > e ? '100%' : '0%';
+              if (pillEl) pillEl.textContent = '▶ 断连中';
             }
           }
         } else if (activeUnits.has(unit)) {

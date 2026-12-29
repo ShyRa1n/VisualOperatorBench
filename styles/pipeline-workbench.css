@@ -254,13 +254,27 @@
 .bottom-alerts-card{display:flex;flex-direction:column}
 .alerts-head-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
-/* Real-Time Linkage Strip (fixed height 34px -> zero layout jitter at 60fps) */
+/* Real-Time Linkage Strip (fixed height 34px -> zero layout jitter at 60fps + flowing progress rail) */
 .alert-live-strip{
+  position:relative;
   height:34px;flex:0 0 34px;
   display:flex;align-items:center;gap:8px;padding:0 16px;
   background:#f8fafd;border-bottom:1px solid #e8edf5;
   font-size:11.5px;color:var(--wb-text2);
   white-space:nowrap;overflow:hidden;contain:layout style;
+}
+.alert-live-progress{
+  position:absolute;left:0;right:0;bottom:0;height:2.5px;background:rgba(26,115,232,.10);pointer-events:none;
+}
+.alert-live-progress i{
+  display:block;height:100%;width:0%;
+  background:linear-gradient(90deg,#1a73e8,#34a853,#1a73e8);
+  background-size:200% 100%;
+  animation:alertFlowSlide 1.8s linear infinite;
+}
+@keyframes alertFlowSlide{
+  0%{background-position:200% 0}
+  100%{background-position:0% 0}
 }
 .alert-live-strip .live-dot{
   width:7px;height:7px;border-radius:50%;background:#1e8e3e;flex:none;
@@ -281,18 +295,37 @@
 .alert-live-strip .live-hits b.break-hit{color:#c5221f}
 .alert-live-strip .live-hits b.hw-hit{color:#b06000}
 
-/* Live-synced highlight on active hardware columns & hit alert cards (zero layout shift!) */
+/* Live-synced flowing highlight on active hardware columns & hit alert cards (smooth, zero flash/jitter!) */
+.alert-unit-col .alert-col-head{transition:box-shadow .24s ease,border-color .24s ease}
 .alert-unit-col.is-live .alert-col-head{
-  box-shadow:0 0 0 2px rgba(26,115,232,.38);
+  box-shadow:0 0 0 2px rgba(26,115,232,.36);
 }
 .alert-unit-col.pipe.is-live .alert-col-head{
-  box-shadow:0 0 0 2px rgba(217,48,37,.45);
+  box-shadow:0 0 0 2px rgba(217,48,37,.42);
 }
+.alert-item{position:relative;overflow:hidden !important}
+.alert-flow-bar{
+  position:absolute;left:0;right:0;top:0;height:3px;background:transparent;pointer-events:none;
+  opacity:0;transition:opacity .22s ease;
+}
+.alert-flow-bar i{
+  display:block;height:100%;width:100%;
+  background:linear-gradient(90deg,transparent 0%,#1a73e8 35%,#34a853 65%,transparent 100%);
+  background-size:200% 100%;
+  animation:alertFlowSlide 1.25s linear infinite;
+}
+.alert-unit-col.pipe .alert-flow-bar{background:rgba(217,48,37,.12)}
+.alert-unit-col.pipe .alert-flow-bar i{
+  width:0%;
+  background:linear-gradient(90deg,#f9ab00,#d93025,#f9ab00);
+  background-size:200% 100%;
+}
+.alert-item.is-live-hit .alert-flow-bar{opacity:1}
 .alert-item.is-live-hit{
-  box-shadow:0 0 0 2px rgba(26,115,232,.55), 0 3px 10px rgba(26,115,232,.16);
+  box-shadow:0 0 0 1.5px rgba(26,115,232,.48), 0 3px 10px rgba(26,115,232,.14);
 }
 .alert-unit-col.pipe .alert-item.is-live-hit{
-  box-shadow:0 0 0 2px rgba(217,48,37,.65), 0 3px 10px rgba(217,48,37,.18);
+  box-shadow:0 0 0 1.5px rgba(217,48,37,.58), 0 3px 10px rgba(217,48,37,.16);
 }
 .alert-live-pill{
   display:none;font:700 9.5px var(--font-mono);padding:1px 6px;border-radius:9999px;
