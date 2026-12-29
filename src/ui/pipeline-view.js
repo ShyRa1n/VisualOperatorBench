@@ -114,6 +114,7 @@
     let allCoreAlertsCache = [];
     let lastAgentReportText = '';
     let lastLiveAlertKey = '';
+    let lastCoreTileLiveKey = '';
     let lastAlertWinSig = '';
     let winAlertTimer = null;
     let hoveredTrackInfo = null; // { trackKey, tUs, laneId, ev } when hovering above timeline
@@ -637,6 +638,10 @@
         const firstAlert = cur.alerts[0] ? cur.alerts[0].title : '';
         const tip = `${code} · ${cur.cycles.toLocaleString()} cycles · AIC ${cur.aicPct.toFixed(1)}% / V0 ${cur.v0Pct.toFixed(1)}% / V1 ${cur.v1Pct.toFixed(1)}%${firstAlert ? ' · ' + firstAlert : ''}`;
 
+        const mkBar = (kind, barPct, role) => isSel && !isDiff
+          ? `<div class="ct-bar ${kind}"><i class="ct-bar-full" style="width:${barPct.toFixed(1)}%"></i><i class="ct-bar-live" data-role="${role}" style="width:${barPct.toFixed(1)}%"></i></div>`
+          : `<div class="ct-bar ${kind}"><i style="width:${barPct.toFixed(1)}%"></i></div>`;
+
         return `
           <button type="button" class="${cls}" data-core="${i}" title="${escHtml(tip)}">
             <div class="ct-left">
@@ -644,23 +649,24 @@
                 <span class="ct-id">${code}<i class="ct-dot ${cur.severity}"></i></span>
                 <span class="ct-aic-lbl">AIC</span>
               </div>
-              <div class="ct-aic-val ${aicCls}">${aicTxt}</div>
-              <div class="ct-bar aic"><i style="width:${aicBar.toFixed(1)}%"></i></div>
+              <div class="ct-aic-val ${aicCls}"${isSel ? ' data-role="aic-val"' : ''}>${aicTxt}</div>
+              ${mkBar('aic', aicBar, 'aic-bar')}
             </div>
             <div class="ct-right">
               <div class="ct-vrow">
-                <div class="ct-vtop"><span class="ct-vlbl v0">V0</span><span class="ct-vval ${v0Cls}">${v0Txt}</span></div>
-                <div class="ct-bar v0"><i style="width:${v0Bar.toFixed(1)}%"></i></div>
+                <div class="ct-vtop"><span class="ct-vlbl v0">V0</span><span class="ct-vval ${v0Cls}"${isSel ? ' data-role="v0-val"' : ''}>${v0Txt}</span></div>
+                ${mkBar('v0', v0Bar, 'v0-bar')}
               </div>
               <div class="ct-vrow">
-                <div class="ct-vtop"><span class="ct-vlbl v1">V1</span><span class="ct-vval ${v1Cls}">${v1Txt}</span></div>
-                <div class="ct-bar v1"><i style="width:${v1Bar.toFixed(1)}%"></i></div>
+                <div class="ct-vtop"><span class="ct-vlbl v1">V1</span><span class="ct-vval ${v1Cls}"${isSel ? ' data-role="v1-val"' : ''}>${v1Txt}</span></div>
+                ${mkBar('v1', v1Bar, 'v1-bar')}
               </div>
             </div>
           </button>
         `;
       }).join('');
 
+      lastCoreTileLiveKey = '';
       grid.querySelectorAll('[data-core]').forEach(btn => {
         btn.onclick = () => host.selectCore(Number(btn.dataset.core));
       });
@@ -1282,6 +1288,67 @@
       }
     }
 
+    function syncSelectedCoreTileAtTime() {
+      const state = host.state;
+      const pVer = (coreViewMode === 'A' || (coreViewMode !== 'diff' && state.pipeActiveVer === 'A')) ? projVerA : projVerB;
+      if (!pVer) return;
+
+      const useHover = !state.playing && hoveredTrackInfo && hoveredTrackInfo.tUs != null;
+      const rawT = useHover ? hoveredTrackInfo.tUs : state.playhead;
+      const spanUs = Math.max(0.001, pVer.traceSpanUs || state.totalSpan || 1);
+      const t = Math.max(0, Math.min(spanUs, rawT));
+      const coreLabel = 'core' + String(state.selectedCore).padStart(2, '0');
+
+      const badge = document.getElementById('selectedCoreBadge');
+      if (badge) {
+        const badgeTxt = pVer.isCoreIdle
+          ? `当前查看：${coreLabel} (空闲)`
+          : `当前查看：${coreLabel} · ${fmtTime(t)} / ${fmtTime(spanUs)}`;
+        if (badge.textContent !== badgeTxt) badge.textContent = badgeTxt;
+      }
+
+      if (pVer.isCoreIdle || coreViewMode === 'diff') return;
+      const selTile = document.querySelector('#coreTileGrid .core-tile.selected');
+      if (!selTile) return;
+
+      // Accumulate actual executed instruction union duration up to `t` per subcore (AIC / V0 / V1)
+      const aicIv = [];
+      const v0Iv = [];
+      const v1Iv = [];
+      const evs = pVer.events || [];
+      for (let i = 0; i < evs.length; i++) {
+        const e = evs[i];
+        if (e.startUs >= t) continue;
+        const end = Math.min(t, e.startUs + e.durUs);
+        if (end <= e.startUs) continue;
+        if (e.laneId <= 5) aicIv.push([e.startUs, end]);
+        else if (e.laneId <= 9) v0Iv.push([e.startUs, end]);
+        else v1Iv.push([e.startUs, end]);
+      }
+
+      const aicPct = Math.min(100, (PipelineIR.unionDuration(aicIv) / spanUs) * 100);
+      const v0Pct = Math.min(100, (PipelineIR.unionDuration(v0Iv) / spanUs) * 100);
+      const v1Pct = Math.min(100, (PipelineIR.unionDuration(v1Iv) / spanUs) * 100);
+      const key = `${state.selectedCore}|${aicPct.toFixed(1)}|${v0Pct.toFixed(1)}|${v1Pct.toFixed(1)}`;
+      if (key === lastCoreTileLiveKey) return;
+      lastCoreTileLiveKey = key;
+
+      const setTxt = (role, v) => {
+        const el = selTile.querySelector(`[data-role="${role}"]`);
+        if (el) el.textContent = v.toFixed(1);
+      };
+      const setBar = (role, v) => {
+        const el = selTile.querySelector(`[data-role="${role}"]`);
+        if (el) el.style.width = v.toFixed(1) + '%';
+      };
+      setTxt('aic-val', aicPct);
+      setTxt('v0-val', v0Pct);
+      setTxt('v1-val', v1Pct);
+      setBar('aic-bar', aicPct);
+      setBar('v0-bar', v0Pct);
+      setBar('v1-bar', v1Pct);
+    }
+
     function renderFrame() {
       const state = host.state;
       const snapA = renderDetailedDataflowCanvas('A', projVerA, cachedAnA);
@@ -1328,6 +1395,7 @@
       }
 
       syncLiveAlertsAtPlayhead(mainSnap);
+      syncSelectedCoreTileAtTime();
     }
 
     // -----------------------------------------------------------------------
@@ -1433,6 +1501,7 @@
         const hit = hitTestTrack(trackKey, getVer(), canvas, e.clientX, e.clientY);
         hoveredTrackInfo = { trackKey, tUs: hit.tUs, laneId: hit.laneId, ev: hit.ev };
         syncLiveAlertsAtPlayhead(null);
+        syncSelectedCoreTileAtTime();
         if (hit.ev) {
           const ev = hit.ev;
           const lane = LANES[ev.laneId];
@@ -1455,6 +1524,7 @@
       canvas.addEventListener('mouseleave', () => {
         hoveredTrackInfo = null;
         lastLiveAlertKey = '';
+        lastCoreTileLiveKey = '';
         host.hideTooltip();
         renderFrame();
       });
@@ -1499,6 +1569,7 @@
       canvas.addEventListener('mouseleave', () => {
         hoveredTrackInfo = null;
         lastLiveAlertKey = '';
+        lastCoreTileLiveKey = '';
         host.hideTooltip();
         renderFrame();
       });

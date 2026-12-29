@@ -83,11 +83,14 @@
 .ct-aic-val{font-size:11.5px;font-weight:700;color:var(--wb-text);line-height:1.15}
 .ct-aic-val.pos{color:#137333}
 .ct-aic-val.neg{color:#c5221f}
-.ct-bar{height:3.5px;border-radius:9999px;background:#e8ecf2;overflow:hidden}
+.ct-bar{position:relative;height:4px;border-radius:9999px;background:#e8ecf2;overflow:hidden}
 .ct-bar i{display:block;height:100%;border-radius:9999px}
+.ct-bar i.ct-bar-full{position:absolute;left:0;top:0;opacity:.22}
+.ct-bar i.ct-bar-live{position:relative;z-index:1}
 .ct-bar.aic i{background:#1a73e8}
 .ct-bar.v0 i{background:#0d9488}
 .ct-bar.v1 i{background:#6366f1}
+#selectedCoreBadge{font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-width:210px;justify-content:center}
 
 .ct-right{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0}
 .ct-vrow{display:flex;flex-direction:column;gap:2px}
