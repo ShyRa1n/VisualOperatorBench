@@ -397,7 +397,6 @@
                 <div class="alert-flow-bar"><i></i></div>
                 <div class="alert-top">
                   <span class="alert-idx">告警${idx + 1}</span>
-                  <span class="alert-live-pill">▶ 流动中</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
