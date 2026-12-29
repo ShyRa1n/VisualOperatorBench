@@ -3,6 +3,7 @@
 
   const store = WorkbenchStore.createStore({ pageKind: 'pipeline' });
   const state = store.state;
+  state.speed = 0.25;
 
   function syncZoomSlider() {
     const slider = document.getElementById('zoomSlider');
