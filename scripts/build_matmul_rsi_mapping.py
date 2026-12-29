@@ -106,6 +106,22 @@ def main():
                              "shape": {"M": m, "K": k, "N": n, "dtype": dtype, "layout": layout},
                              "mapping_status": status, "operator": operator,
                              "attribution": "operator_segment_not_attributed_to_end_to_end_us"})
+    shape_status = []
+    scene_index = defaultdict(lambda: {"phases": set(), "records": set(), "shapes": set()})
+    for local_id in sorted(shapes.values()):
+        candidates_for_shape = sorted(found.get(local_id, {}).values(), key=lambda x: (x[0], x[1], x[2]))
+        status = "exact" if len(candidates_for_shape) == 1 else "ambiguous" if candidates_for_shape else "unmapped"
+        shape_status.append({"local_shape_id": local_id, "status": status,
+                             "candidate_count": len(candidates_for_shape),
+                             "source_record_ids": sorted({x[0] for x in candidates_for_shape})})
+        for candidate in candidates_for_shape:
+            scene = candidate[8].get("scene") or ""
+            scene_index[scene]["phases"].add(candidate[8].get("phase") or "")
+            scene_index[scene]["records"].add(candidate[0])
+            scene_index[scene]["shapes"].add(local_id)
+    scene_summary = [{"scene": scene, "phases": sorted(value["phases"]),
+                      "records": len(value["records"]), "local_shapes": len(value["shapes"])}
+                     for scene, value in sorted(scene_index.items())]
     rounds = [
         {"round": 1, "version": "01.06", "decision": "retained", "mechanism": "B panel L2 bypass", "layer": "host_tiling"},
         {"round": 2, "version": "02.*", "decision": "rejected", "mechanism": "tail-wave cost guards", "layer": "host_tiling"},
@@ -132,7 +148,8 @@ def main():
             "stats": {"source_points": source_points, "local_shapes": len(shapes),
                       "mapped_local_shapes": len(found), "exact": exact, "ambiguous": ambiguous,
                       "operator_measured": measured_count, "unmapped": len(shapes)-len(found)},
-            "optimization_rounds": rounds, "mappings": mappings}
+            "optimization_rounds": rounds, "linear_scene_summary": scene_summary,
+            "shape_status": shape_status, "mappings": mappings}
     args.output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(data["stats"], ensure_ascii=False))
 

@@ -1791,7 +1791,8 @@
     });
 
     const realMm = ONBOARD_ROWS.filter(r => r.source === 'real-minimax').length;
-    const avgAch = rows.length ? rows.reduce((s, r) => s + r.achievementPct, 0) / rows.length : 0;
+    const withAchievement = rows.filter(r => typeof r.achievementPct === 'number');
+    const avgAch = withAchievement.length ? withAchievement.reduce((s, r) => s + r.achievementPct, 0) / withAchievement.length : 0;
     document.getElementById('drawerKpis').innerHTML = `
       <span><b>${rows.length}</b>当前条数</span>
       <span><b>${realMm}</b>MiniMax 实测</span>
@@ -1806,7 +1807,7 @@
         <td>${escHtml(r.version)}</td>
         <td class="mono">${escHtml(r.shape)}</td>
         <td>${escHtml(r.dtype)}</td>
-        <td class="num"><b>${r.measuredUs.toFixed(3)}</b></td>
+        <td class="num"><b>${r.measuredUs == null ? '—' : r.measuredUs.toFixed(3)}</b></td>
         <td class="num">${r.theoreticalUs == null ? '—' : r.theoreticalUs.toFixed(2)}</td>
         <td class="num" style="color:${r.achievementPct == null ? 'var(--wb-muted)' : r.achievementPct >= 70 ? '#137333' : '#b06000'};font-weight:600">${r.achievementPct == null ? '—' : r.achievementPct.toFixed(1) + '%'}</td>
         <td class="num">${r.mfuPct == null ? '—' : r.mfuPct.toFixed(1) + '%'}</td>
@@ -2440,6 +2441,19 @@
       if (!response.ok) return;
       const data = await response.json();
       const rows = [];
+      for (const scene of (data.linear_scene_summary || [])) {
+        rows.push({
+          source: 'rsi-matmul', sourceLabel: 'RSI MatMulV3', group: scene.scene, model: 'MatMulV3',
+          operator: 'Linear scene mapping', version: 'VisualOperatorBench main',
+          shape: `${scene.records} records · ${scene.local_shapes} local shapes`, dtype: 'scene',
+          phase: scene.phases.join(' / '), measuredUs: null, theoreticalUs: null,
+          achievementPct: null, mfuPct: null, mbuPct: null, meanUs: null, p90Us: null,
+          blockNum: null, cubeUtilPct: null, aicMacRatio: null, aicMte1Ratio: null,
+          aicMte2Ratio: null, aicFixpRatio: null, aivVecRatio: null, l2ReadHitPct: null,
+          l2WriteHitPct: null, hbmReadBw: null, tempC: null,
+          kernel: `Linear scene · ${scene.scene}`, status: 'mapped', mappingStatus: 'scene_summary'
+        });
+      }
       for (const item of (data.round_summaries || [])) {
         rows.push({
           source: 'rsi-matmul', sourceLabel: 'RSI MatMulV3', group: 'MatMulV3 RSI', model: 'MatMulV3',
