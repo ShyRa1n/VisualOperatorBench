@@ -583,6 +583,186 @@
     };
   }
 
+  /**
+   * Project a version to a specific AI Core (`coreId` in 0..31).
+   * - If `version.eventsByCore[coreId]` exists (true multi-core trace), returns it directly.
+   * - Otherwise deterministically projects the trace to that core's real cycle budget
+   *   so selecting any of the 32 AI Cores updates both Dataflow and Instruction Pipeline.
+   */
+  function projectCoreVersion(version, coreId, coreCount) {
+    const f = version.freqGhz || DEFAULT_FREQ_GHZ;
+    const totalSlots = 32;
+    const cycles32 = buildCoreCycles(version, totalSlots, f);
+    const activeVals = cycles32.filter(c => c > 0);
+    const maxCyc = activeVals.length ? Math.max(...activeVals) : Math.round((version.traceSpanUs || version.formalUs || 1) * f * 1000);
+    const cid = Math.max(0, Math.min(totalSlots - 1, Number(coreId || 0)));
+    const coreCyc = cycles32[cid] || 0;
+
+    if (version.eventsByCore && Array.isArray(version.eventsByCore[cid])) {
+      const evs = version.eventsByCore[cid];
+      const maxEnd = evs.reduce((m, e) => Math.max(m, e.startUs + e.durUs), 0);
+      return Object.assign({}, version, {
+        selectedCoreId: cid,
+        selectedCoreCycles: coreCyc,
+        isCoreIdle: evs.length === 0,
+        traceSpanUs: maxEnd || version.traceSpanUs,
+        events: evs
+      });
+    }
+
+    if (coreCyc <= 0 || (coreCount === 28 && cid >= 28)) {
+      return Object.assign({}, version, {
+        selectedCoreId: cid,
+        selectedCoreCycles: 0,
+        isCoreIdle: true,
+        traceSpanUs: version.traceSpanUs || version.formalUs || 1,
+        events: []
+      });
+    }
+
+    const ratio = maxCyc > 0 ? (coreCyc / maxCyc) : 1;
+    // Slight deterministic per-core skew on non-critical cores while keeping exact cycle duration
+    const events = (version.events || []).map((ev, idx) => {
+      const laneJitter = 1 + (((cid * 13 + ev.laneId * 7 + idx) % 7) - 3) * 0.008;
+      const durScale = Math.max(0.25, ratio * laneJitter);
+      const startUs = ev.startUs * ratio;
+      const durUs = Math.max(0.01, ev.durUs * durScale);
+      return Object.assign({}, ev, {
+        startUs,
+        durUs,
+        startCycle: Math.round(startUs * f * 1000),
+        durCycle: Math.max(1, Math.round(durUs * f * 1000))
+      });
+    });
+    const maxEnd = events.reduce((m, e) => Math.max(m, e.startUs + e.durUs), 0);
+    return Object.assign({}, version, {
+      selectedCoreId: cid,
+      selectedCoreCycles: coreCyc,
+      isCoreIdle: false,
+      traceSpanUs: Math.max(0.01, maxEnd),
+      events
+    });
+  }
+
+  /**
+   * Automatic Hardware Unit Alert Diagnostics for the Pipeline Overview.
+   */
+  function diagnoseHardwareAlerts(analysis, version) {
+    const alerts = [];
+    const c = analysis.cores;
+    const comp = analysis.components;
+    const cv = analysis.cv;
+    const res = version?.resources || {};
+
+    // 1. Multi-core tail / load imbalance alert
+    if (c.tailLossPct >= 12) {
+      alerts.push({
+        severity: 'critical',
+        unit: `Core #${c.criticalCoreId}`,
+        title: `多核木桶效应严重（拖尾 ${c.tailLossPct.toFixed(1)}%）`,
+        detail: `Core #${c.criticalCoreId} 耗时 ${c.maxCycles.toLocaleString()} cyc，均值 ${c.avgCycles.toLocaleString()} cyc，负载均衡仅 ${c.loadBalancePct.toFixed(1)}%`,
+        targetCore: c.criticalCoreId
+      });
+    } else if (c.tailLossPct >= 6) {
+      alerts.push({
+        severity: 'warn',
+        unit: `Core #${c.criticalCoreId}`,
+        title: `存在长尾核拖尾（+${c.tailLossPct.toFixed(1)}%）`,
+        detail: `Core #${c.criticalCoreId} 为最慢核，建议优化 Tiling 切分均衡度`,
+        targetCore: c.criticalCoreId
+      });
+    }
+
+    // 2. Active core utilization alert (standard 32-core grid)
+    if (c.activeCount < 32 && c.activeCount > 0) {
+      const idleCnt = 32 - c.activeCount;
+      alerts.push({
+        severity: c.activeCount <= 16 ? 'critical' : 'warn',
+        unit: 'AICORE 阵列',
+        title: `核利用率不足（${c.activeCount}/32 核活跃）`,
+        detail: `${idleCnt} 个 AI Core 处于空闲状态，存在核间算力浪费`
+      });
+    }
+
+    // 3. GM Memory Transfer / L2 Hit alert
+    const mte2Pct = comp.transferGm.items[0].pct;
+    const gmPct = comp.transferGm.total.pct;
+    if (gmPct >= 65 || (res.l2Hit != null && res.l2Hit < 45)) {
+      alerts.push({
+        severity: res.l2Hit != null && res.l2Hit < 40 ? 'critical' : 'warn',
+        unit: 'MTE2 / GM',
+        title: res.l2Hit != null && res.l2Hit < 45
+          ? `L2 命中率偏低（${res.l2Hit.toFixed(1)}%）· GM 搬运压力大`
+          : `GM 搬运通道高负载（${gmPct.toFixed(1)}%）`,
+        detail: `MTE2 占空 ${mte2Pct.toFixed(1)}%，建议检查 L2 Bypass / 数据复用策略`,
+        targetLane: 0
+      });
+    }
+
+    // 4. UB Bank Conflict & On-chip Buffer Pressure alert
+    if (res.bankConflict != null && res.bankConflict >= 2.5) {
+      alerts.push({
+        severity: res.bankConflict >= 4.0 ? 'critical' : 'warn',
+        unit: 'AIV UB Bank',
+        title: `UB Bank 冲突偏高（${res.bankConflict.toFixed(1)}%）`,
+        detail: `向量访存存在 Bank 争用，建议检查 UB 对齐与 Double Buffer 排布`,
+        targetLane: 7
+      });
+    }
+    if (res.l1 != null && res.l1 >= 70) {
+      alerts.push({
+        severity: 'warn',
+        unit: 'AIC L1 Buffer',
+        title: `L1 片上缓存水位偏高（${res.l1}%）`,
+        detail: `接近容量上限，可能制约更大 K-Tile 预取或 Double Buffer 深度`,
+        targetLane: 1
+      });
+    }
+
+    // 5. AIV1 vs AIV2 imbalance or Cross-core Sync Wait alert
+    const aivDiff = Math.abs(cv.aiv1ActivePct - cv.aiv2ActivePct);
+    if (aivDiff >= 10) {
+      alerts.push({
+        severity: 'warn',
+        unit: 'AIV1 / AIV2',
+        title: `双向量核负载失衡（差值 ${aivDiff.toFixed(1)}%）`,
+        detail: `AIV1=${cv.aiv1ActivePct.toFixed(1)}% vs AIV2=${cv.aiv2ActivePct.toFixed(1)}%，建议对称切分向量任务`,
+        targetLane: cv.aiv1ActivePct > cv.aiv2ActivePct ? 7 : 11
+      });
+    }
+    if (cv.syncWaitPct >= 22) {
+      alerts.push({
+        severity: cv.syncWaitPct >= 35 ? 'critical' : 'warn',
+        unit: 'SSBuf / Sync',
+        title: `核间同步与流水空泡偏高（${cv.syncWaitPct.toFixed(1)}%）`,
+        detail: `存在明显 WaitFlag / SSBuf 等待间隙，流水掩盖率 ${analysis.bound.overlapRatioPct.toFixed(1)}%`,
+        targetLane: 5
+      });
+    }
+
+    // 6. Scalar issue overhead alert
+    if (comp.control.scalar.pct >= 40) {
+      alerts.push({
+        severity: 'warn',
+        unit: 'SCALAR',
+        title: `Scalar 发射占比偏高（${comp.control.scalar.pct.toFixed(1)}%）`,
+        detail: `标量循环/控制指令开销显著，建议合并小粒度搬运或展开内层循环`,
+        targetLane: 5
+      });
+    }
+
+    if (!alerts.length) {
+      alerts.push({
+        severity: 'info',
+        unit: 'AICORE 阵列',
+        title: '硬件单元运行健康，无显著异常告警',
+        detail: `负载均衡 ${c.loadBalancePct.toFixed(1)}%，流水掩盖率 ${analysis.bound.overlapRatioPct.toFixed(1)}%`
+      });
+    }
+
+    return alerts;
+  }
+
   return {
     SCHEMA_VERSION: '2.0',
     LANES,
@@ -590,6 +770,9 @@
     TENSOR_ROLE_COLORS,
     fmtBytes,
     unionDuration,
+    buildCoreCycles,
+    projectCoreVersion,
+    diagnoseHardwareAlerts,
     analyzeVersion,
     sampleAtTime,
     normalizeIR

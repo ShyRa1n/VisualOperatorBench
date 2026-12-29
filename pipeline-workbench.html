@@ -59,10 +59,10 @@
     </div>
     <div class="sep-v"></div>
     <div class="ctl compact">
-      <label for="coreSelect">硬件核数</label>
+      <label for="coreSelect">可用核配置</label>
       <select id="coreSelect">
-        <option value="32" selected>32 核</option>
-        <option value="28">28 核</option>
+        <option value="32" selected>32 核标准阵列</option>
+        <option value="28">28 核 (32 槽位映射)</option>
       </select>
     </div>
     <div class="ctl compact">
@@ -85,53 +85,59 @@
     <button id="pipeClearRangeBtn" class="btn-mini" type="button">恢复全局统计</button>
   </div>
 
-  <!-- TOP: Multi-Core Overview (4 Cards) -->
-  <section class="pipe-overview-grid" aria-label="多核总览">
-    <article class="card ov-card">
-      <div class="card-head compact">
-        <h2>1. Cycles 数 · 负载均衡</h2>
-        <div class="seg" id="pipeVerSeg" title="切换总览统计版本">
+  <!-- TOP: Single Unified AI Core 32-Core Horizontal Overview + Hardware Unit Alerts -->
+  <section class="card aicore-hero-card" aria-label="AI Core 运行总览与硬件单元告警">
+    <div class="card-head">
+      <div class="hero-head-left">
+        <h2>AI Core 运行情况总览</h2>
+        <span class="pill info" id="selectedCoreBadge">当前核：Core #0</span>
+        <span class="pill muted">32 核标准横向分布 · 点击任意单核查看下方数据流与指令流水</span>
+      </div>
+      <div class="hero-head-right">
+        <button id="focusCriticalCoreBtn" class="btn-mini" type="button" title="一键切换到耗时最长的木桶核">定位最慢核</button>
+        <div class="seg" id="pipeVerSeg" title="切换总览统计与单版本聚焦目标">
           <button data-v="B" class="active">版本 B</button>
           <button data-v="A">版本 A</button>
         </div>
       </div>
-      <div class="ov-body">
-        <div id="ovCyclesSummary"></div>
-        <div class="ov-chart-wrap"><canvas id="ovCyclesCanvas"></canvas></div>
-      </div>
-    </article>
+    </div>
 
-    <article class="card ov-card">
-      <div class="card-head compact">
-        <h2>2. C / V 负载占比</h2>
-        <span class="pill muted">1 AIC : 2 AIV</span>
+    <div class="aicore-hero-grid">
+      <!-- Left: AI Core Runtime Stats + Standard 32-Core Horizontal Distribution -->
+      <div class="aicore-left-col">
+        <div class="aicore-kpi-strip" id="ovCyclesSummary"></div>
+        <div class="aicore-chart-shell">
+          <div class="aicore-chart-head">
+            <span>32 AI Core 横向 Cycles 分布（红：最慢木桶核 · 橙：高于均值 · 蓝：正常 · 灰：空闲）</span>
+            <span class="mono" id="ovCoreChartHint">C0 — C31</span>
+          </div>
+          <div class="aicore-canvas-wrap">
+            <canvas id="ovCyclesCanvas"></canvas>
+          </div>
+          <div class="aicore-selector-row" id="coreSelectorStrip" role="group" aria-label="选择单个 AI Core"></div>
+        </div>
       </div>
-      <div class="ov-body" id="ovCvBody"></div>
-    </article>
 
-    <article class="card ov-card">
-      <div class="card-head compact">
-        <h2>3. 组件耗时拆解</h2>
-        <span class="pill muted">搬运 vs 计算</span>
-      </div>
-      <div class="ov-body" id="ovCompBody"></div>
-    </article>
-
-    <article class="card ov-card">
-      <div class="card-head compact">
-        <h2>4. Bound 判定</h2>
-        <span class="pill muted">计算 / 搬运</span>
-      </div>
-      <div class="ov-body" id="ovBoundBody"></div>
-    </article>
+      <!-- Right: Hardware Unit Alerts Panel -->
+      <aside class="aicore-alerts-col" aria-label="硬件单元告警">
+        <div class="alerts-head">
+          <strong>硬件单元告警</strong>
+          <span class="pill muted" id="hwAlertsBadge">0 项告警</span>
+        </div>
+        <div class="alerts-list" id="hwAlertsList"></div>
+      </aside>
+    </div>
   </section>
 
-  <!-- BOTTOM SPLIT: Left Simplified Intra-Core Dataflow (Single OR Dual A/B) + Right 14-Lane Timeline -->
+  <!-- BOTTOM SPLIT: Left Detailed Intra-Core Architecture (AIC + AIV1 + AIV2) + Right Tight 14-Lane Timeline -->
   <section class="pipe-main-split">
     <aside class="card pipe-simple-card">
       <div class="card-head">
-        <h2>简化核内数据流</h2>
-        <button class="arch-jump-btn" id="jumpToCoreFromSimple" type="button">核内细节 ↗</button>
+        <h2>
+          核内数据流架构
+          <span class="pill info" id="simpleCoreTag">Core #0</span>
+        </h2>
+        <button class="arch-jump-btn" id="jumpToCoreFromSimple" type="button">核内动画 ↗</button>
       </div>
       <div class="pipe-simple-body">
         <div id="pipeSimpleDelta" class="pipe-simple-delta" hidden></div>
@@ -153,7 +159,7 @@
         </div>
         <div class="pipe-simple-foot">
           <div id="pipeSimpleChips" class="live-chip-row"></div>
-          <span class="hint-line">A/B 对照模式下左右同步双数据流对比 · 点击模块聚焦右侧对应泳道</span>
+          <span class="hint-line">已拆分 AIC / AIV1 / AIV2 及 FixP→UB / UB↔L1 / SSBuf · 点击任意单元聚焦右侧泳道</span>
         </div>
       </div>
     </aside>
@@ -162,7 +168,8 @@
       <div class="card-head">
         <h2>
           指令流水泳道
-          <span class="pill info" id="pipeWindowBadge">0.00 — 66.00 μs</span>
+          <span class="pill info" id="pipeCoreTag">Core #0</span>
+          <span class="pill muted" id="pipeWindowBadge">0.00 — 40.00 μs</span>
         </h2>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <div class="seg" id="pipeCompareSeg" title="切换单版本或 A/B 双版本同步对照">
@@ -196,8 +203,8 @@
           <input id="zoomSlider" class="zoom-slider" type="range" min="0" max="1000" value="0" aria-label="缩放滑块" />
           <button id="zoomInBtn" class="icon" title="放大">+</button>
           <span class="zoom-readout" id="pipeZoomReadout">1.0×</span>
-          <button id="pipeRangeModeBtn" title="拖拽框选局部时间窗以重算顶部 4 项指标 (或 Shift+拖拽)">框选重算</button>
-          <button id="fitBtn" title="适应全部时间窗口">适应</button>
+          <button id="pipeRangeModeBtn" title="拖拽框选局部时间窗以重算顶部统计与告警 (或 Shift+拖拽)">框选重算</button>
+          <button id="fitBtn" title="紧凑适配当前有效指令区间">紧凑适应</button>
         </div>
       </div>
 
@@ -241,7 +248,7 @@
       </div>
 
       <div class="pipe-footer">
-        <span id="pipeSelectedInfo">点击任意指令查看依赖；Shift+拖拽可框选局部区间重算顶部指标</span>
+        <span id="pipeSelectedInfo">点击任意指令查看依赖；Shift+拖拽可框选局部区间重算统计</span>
         <button id="inspectInCoreBtn" class="arch-jump-btn" type="button">在核内流水页回放此指令 ↗</button>
       </div>
     </section>

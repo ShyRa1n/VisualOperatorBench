@@ -12,6 +12,17 @@
     slider.value = String(Math.max(0, Math.min(1000, val)));
   }
 
+  function fitTightSpan(preservePlayhead) {
+    const tight = pipelineView.computeTightSpan();
+    state.totalSpan = tight;
+    state.viewStart = 0;
+    state.viewEnd = tight;
+    if (!preservePlayhead || state.playhead > tight || state.playhead < 0) {
+      state.playhead = Math.min(tight * 0.35, Math.max(0, state.playhead));
+    }
+    syncZoomSlider();
+  }
+
   function zoomAround(ratio, factor) {
     const span = state.viewEnd - state.viewStart;
     const newSpan = Math.max(state.totalSpan / 32, Math.min(state.totalSpan, span * factor));
@@ -29,9 +40,18 @@
     if (btn) btn.textContent = state.playing ? '⏸ 暂停' : '▶ 播放';
   }
 
+  function selectCore(coreId) {
+    state.selectedCore = Math.max(0, Math.min(31, Number(coreId || 0)));
+    state.rangeSelection = null;
+    fitTightSpan(true);
+    pipelineView.renderStructure();
+    store.toast(`已切换至 AI Core #${state.selectedCore}`);
+  }
+
   function stepEvent(dir) {
-    const ver = state.pipeActiveVer === 'A' ? store.getVerA() : store.getVerB();
-    const evs = ver.events;
+    const rawVer = state.pipeActiveVer === 'A' ? store.getVerA() : store.getVerB();
+    const pVer = PipelineIR.projectCoreVersion(rawVer, state.selectedCore, state.coreCount);
+    const evs = pVer.events;
     if (!evs.length) return;
     let idx = evs.findIndex(e => e.startUs > state.playhead + 1e-4);
     if (dir > 0) { if (idx < 0) idx = 0; }
@@ -53,8 +73,9 @@
     showTooltip: store.showTooltip,
     hideTooltip: store.hideTooltip,
     zoomAround,
+    selectCore,
     openCorePage: () => store.navigateToPeer('core-workbench.html'),
-    registerDataset: (ds, activate) => store.registerDataset(ds, activate, () => { syncZoomSlider(); pipelineView.renderStructure(); }),
+    registerDataset: (ds, activate) => store.registerDataset(ds, activate, () => { fitTightSpan(false); pipelineView.renderStructure(); }),
     renderStructure: () => { pipelineView.renderStructure(); updatePlayButtons(); },
     renderFrame: () => pipelineView.renderFrame(),
     renderAll: () => { pipelineView.renderStructure(); updatePlayButtons(); }
@@ -62,7 +83,7 @@
 
   const pipelineView = PipelineView.create(host);
   const mapperModal = MapperModal.create(host);
-  const drawer = WorkbenchDrawer.create(store, () => { syncZoomSlider(); pipelineView.renderStructure(); });
+  const drawer = WorkbenchDrawer.create(store, () => { fitTightSpan(false); pipelineView.renderStructure(); });
 
   function bindEvents() {
     document.getElementById('navToCoreBtn').onclick = () => store.navigateToPeer('core-workbench.html');
@@ -75,6 +96,12 @@
       store.navigateToPeer('core-workbench.html');
     };
 
+    document.getElementById('focusCriticalCoreBtn').onclick = () => {
+      const ver = state.pipeActiveVer === 'A' ? store.getVerA() : store.getVerB();
+      const an = PipelineIR.analyzeVersion(ver, { coreCount: state.coreCount });
+      if (an.cores.criticalCoreId >= 0) selectCore(an.cores.criticalCoreId);
+    };
+
     document.getElementById('opSelect').onchange = (e) => {
       state.opId = e.target.value;
       const ds = store.getDS();
@@ -83,19 +110,20 @@
       state.verB = ds.defaultCand || vKeys[vKeys.length - 1];
       store.populateSelectors();
       store.resetSpanForSelection(false);
-      syncZoomSlider();
+      fitTightSpan(false);
       pipelineView.renderStructure();
     };
-    document.getElementById('verASelect').onchange = (e) => { state.verA = e.target.value; store.resetSpanForSelection(false); syncZoomSlider(); pipelineView.renderStructure(); };
-    document.getElementById('verBSelect').onchange = (e) => { state.verB = e.target.value; store.resetSpanForSelection(false); syncZoomSlider(); pipelineView.renderStructure(); };
+    document.getElementById('verASelect').onchange = (e) => { state.verA = e.target.value; store.resetSpanForSelection(false); fitTightSpan(false); pipelineView.renderStructure(); };
+    document.getElementById('verBSelect').onchange = (e) => { state.verB = e.target.value; store.resetSpanForSelection(false); fitTightSpan(false); pipelineView.renderStructure(); };
     document.getElementById('swapBtn').onclick = () => {
       const t = state.verA; state.verA = state.verB; state.verB = t;
       store.populateSelectors();
+      fitTightSpan(true);
       pipelineView.renderStructure();
     };
-    document.getElementById('coreSelect').onchange = (e) => { state.coreCount = Number(e.target.value); pipelineView.renderStructure(); };
+    document.getElementById('coreSelect').onchange = (e) => { state.coreCount = Number(e.target.value); fitTightSpan(true); pipelineView.renderStructure(); };
     document.getElementById('unitSelect').onchange = (e) => { state.timeUnit = e.target.value; pipelineView.renderStructure(); };
-    document.getElementById('resetBtn').onclick = () => { store.resetSpanForSelection(false); syncZoomSlider(); pipelineView.renderStructure(); store.toast('视图已重置'); };
+    document.getElementById('resetBtn').onclick = () => { store.resetSpanForSelection(false); fitTightSpan(false); pipelineView.renderStructure(); store.toast('视图已重置'); };
 
     document.getElementById('ctxClearBtn').onclick = () => { document.getElementById('caseContextBanner').hidden = true; };
     document.getElementById('pipeClearRangeBtn').onclick = () => { state.rangeSelection = null; pipelineView.renderStructure(); };
@@ -104,6 +132,7 @@
       b.onclick = () => {
         state.pipeActiveVer = b.dataset.v;
         document.querySelectorAll('#pipeVerSeg button').forEach(x => x.classList.toggle('active', x === b));
+        fitTightSpan(true);
         pipelineView.renderStructure();
       };
     });
@@ -111,6 +140,7 @@
       b.onclick = () => {
         state.pipeCompareMode = b.dataset.cmp === '1';
         document.querySelectorAll('#pipeCompareSeg button').forEach(x => x.classList.toggle('active', x === b));
+        fitTightSpan(true);
         pipelineView.renderStructure();
       };
     });
@@ -131,9 +161,7 @@
 
     document.getElementById('zoomInBtn').onclick = () => zoomAround(0.5, 0.72);
     document.getElementById('zoomOutBtn').onclick = () => zoomAround(0.5, 1.38);
-    document.getElementById('fitBtn').onclick = () => {
-      state.viewStart = 0; state.viewEnd = state.totalSpan; syncZoomSlider(); pipelineView.renderFrame();
-    };
+    document.getElementById('fitBtn').onclick = () => { fitTightSpan(true); pipelineView.renderFrame(); };
     document.getElementById('zoomSlider').oninput = (e) => {
       const z = Math.pow(32, Number(e.target.value) / 1000);
       const newSpan = state.totalSpan / z;
@@ -145,14 +173,14 @@
     document.getElementById('pipeRangeModeBtn').onclick = (e) => {
       state.rangeSelectMode = !state.rangeSelectMode;
       e.target.classList.toggle('active', state.rangeSelectMode);
-      store.toast(state.rangeSelectMode ? '在泳道上拖拽框选区间，松手后重算顶部指标' : '已退出框选模式');
+      store.toast(state.rangeSelectMode ? '在泳道上拖拽框选区间，松手后重算统计' : '已退出框选模式');
     };
 
     document.getElementById('openMapperBtn').onclick = () => mapperModal.open();
     document.getElementById('importBtn').onclick = () => document.getElementById('importInput').click();
     document.getElementById('importInput').onchange = (e) => {
       const f = e.target.files?.[0];
-      if (f) store.importRawFile(f, () => { syncZoomSlider(); pipelineView.renderStructure(); });
+      if (f) store.importRawFile(f, () => { fitTightSpan(false); pipelineView.renderStructure(); });
       e.target.value = '';
     };
 
@@ -166,7 +194,7 @@
     window.addEventListener('resize', () => pipelineView.renderStructure());
   }
 
-  // Zero-jitter 60fps Canvas-only loop: NEVER rebuilds DOM cards during playback!
+  // Zero-jitter 60fps Canvas-only animation loop
   let lastTs = performance.now();
   function tick(now) {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -184,8 +212,8 @@
   const preserved = store.applyIncomingContext();
   store.populateSelectors();
   store.resetSpanForSelection(preserved);
+  fitTightSpan(preserved);
   bindEvents();
-  syncZoomSlider();
   pipelineView.renderStructure();
   drawer.render();
   store.loadPr3MatmulData(() => drawer.render());

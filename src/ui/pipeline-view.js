@@ -4,8 +4,8 @@
   'use strict';
 
   const LANES = PipelineIR.LANES;
-  const SIMPLE = ArchProfiles.SIMPLIFIED_DATAFLOW;
-  const TOP_PAD = 6, ROW_H = 21, GROUP_GAP = 6, BOT_PAD = 6;
+  const ARCH = ArchProfiles.SIMPLIFIED_DATAFLOW;
+  const TOP_PAD = 6, ROW_H = 22, GROUP_GAP = 7, BOT_PAD = 6;
   const LANE_Y = LANES.map((_, i) => TOP_PAD + i * ROW_H + (i >= 6 ? GROUP_GAP : 0) + (i >= 10 ? GROUP_GAP : 0));
   const TRACK_H = LANE_Y[LANES.length - 1] + ROW_H + BOT_PAD;
 
@@ -41,33 +41,61 @@
     ctx.closePath();
   }
 
-  function drawArrow(ctx, x1, y1, x2, y2, color, width, headLen) {
-    const angle = Math.atan2(y2 - y1, x2 - x1);
-    const hl = headLen || 7;
+  function samplePolyline(pts, t) {
+    let total = 0;
+    const segs = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dx = pts[i + 1][0] - pts[i][0];
+      const dy = pts[i + 1][1] - pts[i][1];
+      const len = Math.hypot(dx, dy);
+      segs.push({ len, p0: pts[i], p1: pts[i + 1] });
+      total += len;
+    }
+    if (total <= 0) return { x: pts[0][0], y: pts[0][1] };
+    let target = Math.max(0, Math.min(1, t)) * total;
+    for (const s of segs) {
+      if (target <= s.len || s === segs[segs.length - 1]) {
+        const r = s.len > 0 ? target / s.len : 0;
+        return { x: s.p0[0] + (s.p1[0] - s.p0[0]) * r, y: s.p0[1] + (s.p1[1] - s.p0[1]) * r };
+      }
+      target -= s.len;
+    }
+    return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
+  }
+
+  function drawPolylineArrow(ctx, pts, color, width, headLen, bidirectional) {
+    if (!pts || pts.length < 2) return;
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = width;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - hl * Math.cos(angle - 0.45), y2 - hl * Math.sin(angle - 0.45));
-    ctx.lineTo(x2 - hl * Math.cos(angle + 0.45), y2 - hl * Math.sin(angle + 0.45));
-    ctx.closePath();
-    ctx.fill();
+
+    const drawHead = (from, to) => {
+      const a = Math.atan2(to[1] - from[1], to[0] - from[0]);
+      const hl = headLen || 6.5;
+      ctx.beginPath();
+      ctx.moveTo(to[0], to[1]);
+      ctx.lineTo(to[0] - hl * Math.cos(a - 0.44), to[1] - hl * Math.sin(a - 0.44));
+      ctx.lineTo(to[0] - hl * Math.cos(a + 0.44), to[1] - hl * Math.sin(a + 0.44));
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawHead(pts[pts.length - 2], pts[pts.length - 1]);
+    if (bidirectional) drawHead(pts[1], pts[0]);
     ctx.restore();
   }
 
   /**
-   * Zero-jitter Pipeline View:
-   * - `renderStructure()`: updates DOM cards, lane labels, ratio bars, A/B layout & delta badges
-   *                        ONLY when dataset/version/range/selection changes.
-   * - `renderFrame()`:     pure 60fps Canvas repaint (simplified dataflow A & B + timeline + ruler)
-   *                        with ZERO DOM rebuilds and memoized chip updates.
+   * Pipeline View (Google M3):
+   * - Top: Unified 32-Core Horizontal AI Core Overview + Runtime Stats + Hardware Unit Alerts
+   * - Bottom-Left: Detailed AIC + AIV1 + AIV2 separated Intra-Core Architecture (single OR A/B dual)
+   * - Bottom-Right: Tightly-fitted 14-Lane Instruction Pipeline for the selected AI Core
    */
   function create(host) {
     const simpleHitBoxes = { A: [], B: [] };
@@ -75,6 +103,8 @@
     let dragState = null;
     let cachedAnA = null;
     let cachedAnB = null;
+    let projVerA = null;
+    let projVerB = null;
     let lastChipKey = '';
 
     function fmtCycles(c) {
@@ -91,178 +121,227 @@
       return Boolean(host.state.pipeCompareMode && host.state.verA !== host.state.verB);
     }
 
+    function getProjectedVersions() {
+      const cid = host.state.selectedCore;
+      const cnt = host.state.coreCount;
+      projVerA = PipelineIR.projectCoreVersion(host.getVerA(), cid, cnt);
+      projVerB = PipelineIR.projectCoreVersion(host.getVerB(), cid, cnt);
+      return { projVerA, projVerB };
+    }
+
+    /**
+     * Compute a tight timeline span with minimal trailing blank space (~1.5% margin).
+     */
+    function computeTightSpan() {
+      const { projVerA: pA, projVerB: pB } = getProjectedVersions();
+      const maxOf = (v) => v.events.reduce((m, e) => Math.max(m, e.startUs + e.durUs), 0);
+      const endA = maxOf(pA);
+      const endB = maxOf(pB);
+      let activeEnd = 0;
+      if (isDualCompare()) activeEnd = Math.max(endA, endB);
+      else activeEnd = host.state.pipeActiveVer === 'A' ? endA : endB;
+      if (activeEnd <= 0.01) {
+        const rawActive = host.state.pipeActiveVer === 'A' ? host.getVerA() : host.getVerB();
+        activeEnd = rawActive.traceSpanUs || rawActive.formalUs || 10;
+      }
+      return activeEnd * 1.015;
+    }
+
     // -----------------------------------------------------------------------
-    // 1. Slow Path: Structure & Top 4-Card Multi-Core Overview (DOM updates)
+    // 1. Slow Path: Top 32-Core AI Core Overview + Hardware Alerts + Lanes
     // -----------------------------------------------------------------------
     function renderOverview() {
       const state = host.state;
-      const verA = host.getVerA();
-      const verB = host.getVerB();
+      const { projVerA: pA, projVerB: pB } = getProjectedVersions();
       const range = state.rangeSelection;
       const winOpts = {
-        coreCount: state.coreCount,
+        coreCount: 32, // Standardized 32-core horizontal layout
         selectedCore: state.selectedCore,
         winStart: range ? range[0] : null,
         winEnd: range ? range[1] : null
       };
-      cachedAnA = PipelineIR.analyzeVersion(verA, winOpts);
-      cachedAnB = PipelineIR.analyzeVersion(verB, winOpts);
-      const an = state.pipeActiveVer === 'A' ? cachedAnA : cachedAnB;
 
+      // Global multi-core analysis uses full version core cycles; per-core lane stats use projected core
+      const rawVer = state.pipeActiveVer === 'A' ? host.getVerA() : host.getVerB();
+      const globalAn = PipelineIR.analyzeVersion(rawVer, winOpts);
+      cachedAnA = PipelineIR.analyzeVersion(pA, winOpts);
+      cachedAnB = PipelineIR.analyzeVersion(pB, winOpts);
+      const coreAn = state.pipeActiveVer === 'A' ? cachedAnA : cachedAnB;
+
+      // Range selection notice
       const rangeBanner = document.getElementById('pipeRangeBanner');
       if (rangeBanner) {
-        if (an.isWindowed) {
+        if (coreAn.isWindowed) {
           rangeBanner.hidden = false;
           document.getElementById('pipeRangeText').textContent =
-            `局部窗口统计: ${fmtTime(range[0])} — ${fmtTime(range[1])} (${fmtCycles(an.spanCycles)} cyc)`;
+            `Core #${state.selectedCore} 局部窗口统计: ${fmtTime(range[0])} — ${fmtTime(range[1])} (${fmtCycles(coreAn.spanCycles)} cyc)`;
         } else {
           rangeBanner.hidden = true;
         }
       }
 
-      // Card 1: Cycles & Load Balance
-      const c = an.cores;
+      // Selected core tags across page
+      const c = globalAn.cores;
+      const selCyc = c.cycles[state.selectedCore] || 0;
+      const deltaVsAvg = c.avgCycles > 0 && selCyc > 0 ? ((selCyc - c.avgCycles) / c.avgCycles) * 100 : 0;
+      const selBadgeText = selCyc > 0 ? `Core #${state.selectedCore} · ${fmtCycles(selCyc)} cyc` : `Core #${state.selectedCore} · 空闲`;
+      const b1 = document.getElementById('selectedCoreBadge');
+      const b2 = document.getElementById('simpleCoreTag');
+      const b3 = document.getElementById('pipeCoreTag');
+      if (b1) b1.textContent = '当前选中：' + selBadgeText;
+      if (b2) b2.textContent = `Core #${state.selectedCore}`;
+      if (b3) b3.textContent = `Core #${state.selectedCore}`;
+
+      // Runtime KPI Strip (AI Core overall + selected single core)
+      const utilPct = (c.activeCount / 32) * 100;
+      const selUs = selCyc / ((rawVer.freqGhz || 1.65) * 1000);
       document.getElementById('ovCyclesSummary').innerHTML = `
-        <div class="ov-stat-row">
-          <div><small>Max (木桶)</small><b class="mono danger">${fmtCycles(c.maxCycles)}</b></div>
-          <div><small>Avg 均值</small><b class="mono">${fmtCycles(c.avgCycles)}</b></div>
-          <div><small>负载均衡</small><b class="mono ${c.loadBalancePct >= 88 ? 'good' : 'warn'}">${c.loadBalancePct.toFixed(1)}%</b></div>
-          <div><small>拖尾损耗</small><b class="mono ${c.tailLossPct <= 10 ? 'good' : 'danger'}">${c.tailLossPct.toFixed(1)}%</b></div>
+        <div class="akpi">
+          <small>活跃 AI Core</small>
+          <b class="mono ${utilPct >= 85 ? 'good' : (utilPct >= 50 ? 'warn' : 'danger')}">${c.activeCount} / 32</b>
+          <span class="sub">阵列利用率 ${utilPct.toFixed(1)}%</span>
         </div>
-        <div class="ov-sub-meta">活跃 ${c.activeCount}/${c.count} 核 · 最慢核 <b>Core #${c.criticalCoreId >= 0 ? c.criticalCoreId : 0}</b> · 点击核柱切换焦点</div>
-      `;
-      renderCoreCyclesChart(c, state.selectedCore);
-
-      // Card 2: C / V Load Ratio
-      const cv = an.cv;
-      document.getElementById('ovCvBody').innerHTML = `
-        <div class="cv-bar-wrap" title="Cube (AIC) vs Vector (AIV) 相对负载占比">
-          <div class="cv-seg cube" style="width:${cv.cSharePct.toFixed(1)}%"><span>C ${cv.cSharePct.toFixed(0)}%</span></div>
-          <div class="cv-seg vec" style="width:${cv.vSharePct.toFixed(1)}%"><span>V ${cv.vSharePct.toFixed(0)}%</span></div>
+        <div class="akpi">
+          <small>Max Cycles (木桶)</small>
+          <b class="mono danger">${fmtCycles(c.maxCycles)}</b>
+          <span class="sub">最慢核 Core #${c.criticalCoreId >= 0 ? c.criticalCoreId : 0}</span>
         </div>
-        <div class="cv-metrics-grid">
-          <div class="cv-m"><i style="background:#16a34a"></i><span>AIC (Cube)</span><b class="mono">${cv.aicActivePct.toFixed(1)}%</b></div>
-          <div class="cv-m"><i style="background:#4f46e5"></i><span>AIV1 (Vec)</span><b class="mono">${cv.aiv1ActivePct.toFixed(1)}%</b></div>
-          <div class="cv-m"><i style="background:#7c3aed"></i><span>AIV2 (Vec)</span><b class="mono">${cv.aiv2ActivePct.toFixed(1)}%</b></div>
-          <div class="cv-m"><i style="background:#d97706"></i><span>Sync / 空泡</span><b class="mono">${cv.syncWaitPct.toFixed(1)}%</b></div>
+        <div class="akpi">
+          <small>Avg / Min Cycles</small>
+          <b class="mono">${fmtCycles(c.avgCycles)}</b>
+          <span class="sub">Min ${fmtCycles(c.minCycles)}</span>
         </div>
-        <div class="cv-diag-pill">${escHtml(cv.diagnosis)}</div>
-      `;
-
-      // Card 3: Component Breakdown
-      const comp = an.components;
-      const barRow = (item) => `
-        <div class="comp-row" title="${escHtml(item.label)}: ${item.us.toFixed(2)} μs (${fmtCycles(item.cycles)} cyc, ${item.pct.toFixed(1)}%)">
-          <span class="comp-lbl">${escHtml(item.label)}</span>
-          <div class="comp-track"><i style="width:${Math.min(100, item.pct).toFixed(1)}%;background:${item.color}"></i></div>
-          <span class="comp-val mono">${item.pct.toFixed(1)}%</span>
+        <div class="akpi">
+          <small>多核负载均衡</small>
+          <b class="mono ${c.loadBalancePct >= 88 ? 'good' : 'warn'}">${c.loadBalancePct.toFixed(1)}%</b>
+          <span class="sub">拖尾损耗 ${c.tailLossPct.toFixed(1)}%</span>
         </div>
-      `;
-      document.getElementById('ovCompBody').innerHTML = `
-        <div class="comp-group">
-          <div class="comp-group-head"><span>搬运 · GM (片外)</span><b class="mono">${comp.transferGm.total.pct.toFixed(1)}%</b></div>
-          ${comp.transferGm.items.map(barRow).join('')}
+        <div class="akpi focus">
+          <small>当前单核 Core #${state.selectedCore}</small>
+          <b class="mono">${selCyc > 0 ? fmtCycles(selCyc) : '空闲 (0)'}</b>
+          <span class="sub">${selCyc > 0 ? `${selUs.toFixed(2)} μs (${deltaVsAvg >= 0 ? '+' : ''}${deltaVsAvg.toFixed(1)}% vs 均值)` : '未分配计算任务'}</span>
         </div>
-        <div class="comp-group">
-          <div class="comp-group-head"><span>搬运 · 片内直通</span><b class="mono">${comp.transferOnChip.total.pct.toFixed(1)}%</b></div>
-          ${comp.transferOnChip.items.map(barRow).join('')}
-        </div>
-        <div class="comp-group">
-          <div class="comp-group-head"><span>计算 · Cube / Vector</span><b class="mono">${comp.compute.total.pct.toFixed(1)}%</b></div>
-          ${comp.compute.items.map(barRow).join('')}
+        <div class="akpi">
+          <small>单核主导特征</small>
+          <b class="mono" style="font-size:13px">${selCyc > 0 ? escHtml(coreAn.bound.category) : 'Idle'}</b>
+          <span class="sub">${selCyc > 0 ? `掩盖率 ${coreAn.bound.overlapRatioPct.toFixed(0)}% · ${escHtml(coreAn.bound.bottleneckPipe)}` : '点击活跃核查看流水'}</span>
         </div>
       `;
 
-      // Card 4: Bound Classification
-      const b = an.bound;
-      const badgeCls = b.type.startsWith('compute') ? 'comp' : (b.type.startsWith('memory') ? 'mem' : 'sync');
-      document.getElementById('ovBoundBody').innerHTML = `
-        <div class="bound-hero ${badgeCls}">
-          <span class="bound-tag">${escHtml(b.category)}</span>
-          <strong>${escHtml(b.label)}</strong>
-        </div>
-        <div class="bound-compare">
-          <div class="bc-row">
-            <span>计算峰值</span>
-            <div class="bc-bar"><i style="width:${b.compPct.toFixed(1)}%;background:#16a34a"></i></div>
-            <b class="mono">${b.compPct.toFixed(1)}%</b>
-          </div>
-          <div class="bc-row">
-            <span>搬运峰值</span>
-            <div class="bc-bar"><i style="width:${b.memPct.toFixed(1)}%;background:#2563eb"></i></div>
-            <b class="mono">${b.memPct.toFixed(1)}%</b>
-          </div>
-          <div class="bc-row">
-            <span>流水掩盖率</span>
-            <div class="bc-bar"><i style="width:${b.overlapRatioPct.toFixed(1)}%;background:#0d9488"></i></div>
-            <b class="mono">${b.overlapRatioPct.toFixed(1)}%</b>
-          </div>
-        </div>
-        <div class="bound-meta">主瓶颈：<b>${escHtml(b.bottleneckPipe)} (${b.bottleneckPct.toFixed(1)}%)</b></div>
-        <p class="bound-advice">${escHtml(b.advice)}</p>
-      `;
+      // 32-Core Horizontal Distribution Chart + Clickable 32-Slot Selector
+      renderCoreCyclesChart(c, state.selectedCore, state.coreCount);
+      renderCoreSelectorStrip(c, state.selectedCore, state.coreCount);
+
+      // Hardware Unit Alerts
+      const alerts = PipelineIR.diagnoseHardwareAlerts(globalAn, rawVer);
+      const critCnt = alerts.filter(a => a.severity === 'critical').length;
+      const warnCnt = alerts.filter(a => a.severity === 'warn').length;
+      const alertBadge = document.getElementById('hwAlertsBadge');
+      if (alertBadge) {
+        if (critCnt > 0) { alertBadge.className = 'pill warn'; alertBadge.style.background = '#fce8e6'; alertBadge.style.color = '#c5221f'; alertBadge.textContent = `严重 ${critCnt} · 警告 ${warnCnt}`; }
+        else if (warnCnt > 0) { alertBadge.className = 'pill warn'; alertBadge.style.background = ''; alertBadge.style.color = ''; alertBadge.textContent = `${warnCnt} 项告警`; }
+        else { alertBadge.className = 'pill good'; alertBadge.style.background = ''; alertBadge.style.color = ''; alertBadge.textContent = '运行健康'; }
+      }
+      const alertsList = document.getElementById('hwAlertsList');
+      if (alertsList) {
+        alertsList.innerHTML = alerts.map((a, idx) => `
+          <button type="button" class="alert-item ${a.severity}" data-alert-idx="${idx}" title="点击定位关联核或硬件通道">
+            <div class="alert-top">
+              <span class="alert-unit">${escHtml(a.unit)}</span>
+              <span>${escHtml(a.title)}</span>
+            </div>
+            <div class="alert-detail">${escHtml(a.detail)}</div>
+          </button>
+        `).join('');
+        alertsList.querySelectorAll('[data-alert-idx]').forEach(btn => {
+          btn.onclick = () => {
+            const a = alerts[Number(btn.dataset.alertIdx)];
+            if (!a) return;
+            if (a.targetCore != null && a.targetCore >= 0) {
+              host.selectCore(a.targetCore);
+            } else if (a.targetLane != null) {
+              host.state.focusedLane = host.state.focusedLane === a.targetLane ? -1 : a.targetLane;
+              host.renderStructure();
+            }
+          };
+        });
+      }
     }
 
-    function renderCoreCyclesChart(coreData, selectedCore) {
+    function renderCoreCyclesChart(coreData, selectedCore, maxAvailCores) {
       const canvas = document.getElementById('ovCyclesCanvas');
       if (!canvas) return;
       const { ctx, w, h } = setupCanvas(canvas);
       ctx.clearRect(0, 0, w, h);
 
-      const cycles = coreData.cycles;
-      const n = cycles.length;
+      const n = 32;
+      const cycles = Array.from({ length: n }, (_, i) => (i < maxAvailCores ? (coreData.cycles[i] || 0) : 0));
       const maxVal = Math.max(1, coreData.maxCycles);
-      const padL = 6, padR = 6, padT = 8, padB = 14;
+      const padL = 6, padR = 6, padT = 10, padB = 6;
       const plotW = w - padL - padR;
       const plotH = h - padT - padB;
-      const gap = 2;
-      const barW = Math.max(3, (plotW - gap * (n - 1)) / n);
+      const gap = 3;
+      const barW = Math.max(4, (plotW - gap * (n - 1)) / n);
 
       coreBarHits = [];
+
+      // Subtle horizontal grid + Avg dashed line
       const avgY = padT + plotH * (1 - coreData.avgCycles / maxVal);
       ctx.save();
-      ctx.strokeStyle = 'rgba(26,115,232,0.45)';
-      ctx.setLineDash([3, 3]);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(padL, avgY);
-      ctx.lineTo(w - padR, avgY);
-      ctx.stroke();
+      ctx.strokeStyle = 'rgba(26,115,232,0.5)';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(padL, avgY); ctx.lineTo(w - padR, avgY); ctx.stroke();
+      ctx.fillStyle = '#1a73e8';
+      ctx.font = '600 9.5px "Roboto Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('Avg ' + fmtCycles(coreData.avgCycles), w - padR - 2, Math.max(padT + 9, avgY - 3));
       ctx.restore();
 
       for (let i = 0; i < n; i++) {
         const val = cycles[i];
         const x = padL + i * (barW + gap);
-        const bh = val > 0 ? Math.max(3, (val / maxVal) * plotH) : 2;
+        const bh = val > 0 ? Math.max(4, (val / maxVal) * plotH) : 3;
         const y = padT + plotH - bh;
         const isCritical = i === coreData.criticalCoreId && val > 0;
         const isSel = i === selectedCore;
-        const isSlow = val > coreData.avgCycles * 1.06;
+        const isSlow = val > coreData.avgCycles * 1.05;
 
-        ctx.fillStyle = val <= 0 ? '#e2e8f0'
-          : isCritical ? '#dc2626'
-          : isSlow ? '#f59e0b'
-          : '#2563eb';
-        drawRoundRect(ctx, x, y, barW, bh, 2);
+        ctx.fillStyle = val <= 0 ? '#e0e3e7'
+          : isSel ? '#1a73e8'
+          : isCritical ? '#d93025'
+          : isSlow ? '#f9ab00'
+          : '#669df6';
+        drawRoundRect(ctx, x, y, barW, bh, 3);
         ctx.fill();
 
         if (isSel) {
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.6;
-          drawRoundRect(ctx, x - 1, Math.max(padT - 2, y - 1), barW + 2, bh + 2, 2.5);
+          ctx.strokeStyle = '#174ea6';
+          ctx.lineWidth = 2;
+          drawRoundRect(ctx, x - 1, Math.max(padT - 2, y - 1), barW + 2, bh + 2, 4);
           ctx.stroke();
         }
-        coreBarHits.push({ idx: i, x, y: padT, w: barW + gap, h: plotH + padB, val });
+        coreBarHits.push({ idx: i, x, y: 0, w: barW + gap, h, val });
       }
+    }
 
-      ctx.fillStyle = '#64748b';
-      ctx.font = '9.5px "Cascadia Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText('C0', padL, h - 2);
-      ctx.textAlign = 'center';
-      ctx.fillText('C' + Math.floor(n / 2), padL + plotW / 2, h - 2);
-      ctx.textAlign = 'right';
-      ctx.fillText('C' + (n - 1), w - padR, h - 2);
+    function renderCoreSelectorStrip(coreData, selectedCore, maxAvailCores) {
+      const strip = document.getElementById('coreSelectorStrip');
+      if (!strip) return;
+      strip.innerHTML = Array.from({ length: 32 }, (_, i) => {
+        const val = i < maxAvailCores ? (coreData.cycles[i] || 0) : 0;
+        const cls = [
+          'core-pill-btn',
+          val <= 0 ? 'idle' : (i === coreData.criticalCoreId ? 'critical' : 'active-core'),
+          i === selectedCore ? 'selected' : ''
+        ].filter(Boolean).join(' ');
+        const tip = val > 0 ? `Core #${i}: ${val.toLocaleString()} cycles (点击切换)` : `Core #${i}: 空闲`;
+        return `<button type="button" class="${cls}" data-core="${i}" title="${tip}">C${i}</button>`;
+      }).join('');
+
+      strip.querySelectorAll('[data-core]').forEach(btn => {
+        btn.onclick = () => host.selectCore(Number(btn.dataset.core));
+      });
     }
 
     function buildLaneDOM(trackKey, analysis, ver) {
@@ -315,38 +394,40 @@
       const slotA = document.getElementById('pipeSimpleSlotA');
       const slotB = document.getElementById('pipeSimpleSlotB');
       const deltaEl = document.getElementById('pipeSimpleDelta');
-      const verA = host.getVerA();
-      const verB = host.getVerB();
 
       if (stack) stack.classList.toggle('dual', dual);
       if (slotA) slotA.hidden = !dual && host.state.pipeActiveVer !== 'A';
       if (slotB) slotB.hidden = !dual && host.state.pipeActiveVer !== 'B';
 
-      const setSlotHead = (k, ver, an) => {
+      const setSlotHead = (k, pVer, an) => {
         const badge = document.getElementById('pipeSimpleBadge' + k);
         const meta = document.getElementById('pipeSimpleMeta' + k);
-        if (badge) badge.textContent = `版本 ${k} · ${ver.shortLabel}`;
-        if (meta && an) meta.textContent = `${ver.formalUs.toFixed(2)} μs · ${an.bound.category}`;
+        if (badge) badge.textContent = `版本 ${k} · ${pVer.shortLabel}`;
+        if (meta && an) {
+          meta.textContent = pVer.isCoreIdle
+            ? `Core #${pVer.selectedCoreId} 空闲`
+            : `Core #${pVer.selectedCoreId} · ${fmtCycles(pVer.selectedCoreCycles)} cyc · ${an.bound.category}`;
+        }
       };
-      setSlotHead('A', verA, cachedAnA);
-      setSlotHead('B', verB, cachedAnB);
+      setSlotHead('A', projVerA, cachedAnA);
+      setSlotHead('B', projVerB, cachedAnB);
 
       if (deltaEl) {
         if (dual && cachedAnA && cachedAnB) {
           deltaEl.hidden = false;
-          const dTime = verB.formalUs - verA.formalUs;
+          const dTime = projVerB.traceSpanUs - projVerA.traceSpanUs;
           const dCube = cachedAnB.laneUtilPct[2] - cachedAnA.laneUtilPct[2];
-          const dMte2 = cachedAnB.components.transferGm.items[0].pct - cachedAnA.components.transferGm.items[0].pct;
-          const dOv = cachedAnB.bound.overlapRatioPct - cachedAnA.bound.overlapRatioPct;
+          const dV1 = cachedAnB.laneUtilPct[7] - cachedAnA.laneUtilPct[7];
+          const dV2 = cachedAnB.laneUtilPct[11] - cachedAnA.laneUtilPct[11];
           const fmtD = (v, suffix, invertGood) => {
             const good = invertGood ? v <= 0 : v >= 0;
             return `<b class="${good ? 'good' : 'bad'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}${suffix}</b>`;
           };
           deltaEl.innerHTML = `
-            <span>A→B 耗时 ${fmtD(dTime, 'μs', true)}</span>
+            <span>Core #${host.state.selectedCore} A→B 耗时 ${fmtD(dTime, 'μs', true)}</span>
             <span>Cube ${fmtD(dCube, '%', false)}</span>
-            <span>MTE2 ${fmtD(dMte2, '%', true)}</span>
-            <span>掩盖率 ${fmtD(dOv, '%', false)}</span>
+            <span>AIV1 ${fmtD(dV1, '%', false)}</span>
+            <span>AIV2 ${fmtD(dV2, '%', false)}</span>
           `;
         } else {
           deltaEl.hidden = true;
@@ -359,33 +440,33 @@
       renderOverview();
       syncSimpleDataflowSlots();
 
-      const verA = host.getVerA();
-      const verB = host.getVerB();
       const dual = isDualCompare();
-
       const blockA = document.getElementById('pipeTrackBlockA');
       const blockB = document.getElementById('pipeTrackBlockB');
       if (blockA) blockA.hidden = !dual && state.pipeActiveVer !== 'A';
       if (blockB) blockB.hidden = !dual && state.pipeActiveVer !== 'B';
 
-      const setBanner = (k, ver, an) => {
+      const setBanner = (k, pVer, an) => {
         const badge = document.getElementById('pipeBadge' + k);
         const stats = document.getElementById('pipeStats' + k);
-        if (badge) badge.textContent = `版本 ${k} · ${ver.shortLabel}`;
+        if (badge) badge.textContent = `版本 ${k} · ${pVer.shortLabel} · Core #${pVer.selectedCoreId}`;
         if (stats) {
-          stats.innerHTML = `
-            <span>实测 <b>${ver.formalUs.toFixed(2)} μs</b></span>
-            <span>周期 <b>${fmtCycles(an.spanCycles)} cyc</b></span>
-            <span>Bound <b>${escHtml(an.bound.category)}</b></span>
-            <span>掩盖率 <b>${an.bound.overlapRatioPct.toFixed(0)}%</b></span>
-          `;
+          stats.innerHTML = pVer.isCoreIdle
+            ? `<span>状态 <b>空闲 (0 cyc)</b></span>`
+            : `
+              <span>单核周期 <b>${fmtCycles(pVer.selectedCoreCycles)} cyc</b></span>
+              <span>轨迹跨度 <b>${pVer.traceSpanUs.toFixed(2)} μs</b></span>
+              <span>Cube <b>${an.laneUtilPct[2].toFixed(1)}%</b></span>
+              <span>AIV1 / AIV2 <b>${an.laneUtilPct[7].toFixed(1)}% / ${an.laneUtilPct[11].toFixed(1)}%</b></span>
+              <span>掩盖率 <b>${an.bound.overlapRatioPct.toFixed(0)}%</b></span>
+            `;
         }
       };
-      setBanner('A', verA, cachedAnA);
-      setBanner('B', verB, cachedAnB);
+      setBanner('A', projVerA, cachedAnA);
+      setBanner('B', projVerB, cachedAnB);
 
-      if (blockA && !blockA.hidden) buildLaneDOM('A', cachedAnA, verA);
-      if (blockB && !blockB.hidden) buildLaneDOM('B', cachedAnB, verB);
+      if (blockA && !blockA.hidden) buildLaneDOM('A', cachedAnA, projVerA);
+      if (blockB && !blockB.hidden) buildLaneDOM('B', cachedAnB, projVerB);
 
       const selBar = document.getElementById('pipeSelectedInfo');
       if (selBar) {
@@ -393,9 +474,9 @@
           const ev = state.selectedEvent.ev;
           const lane = LANES[ev.laneId];
           const bytesTxt = PipelineIR.fmtBytes(ev.bytes);
-          selBar.innerHTML = `已选：<b>${escHtml(lane.full)}</b> · <code>${escHtml(ev.opcode)}</code>${ev.tensorName ? ' · ' + escHtml(ev.tensorName) : ''}${bytesTxt ? ' (' + bytesTxt + ')' : ''} · Line ${ev.srcLine}`;
+          selBar.innerHTML = `已选：<b>${escHtml(lane.full)}</b> · <code>${escHtml(ev.opcode)}</code>${ev.tensorName ? ' · ' + escHtml(ev.tensorName) : ''}${bytesTxt ? ' (' + bytesTxt + ')' : ''}`;
         } else {
-          selBar.textContent = '点击任意指令查看依赖；Shift+拖拽可框选局部区间重算顶部指标';
+          selBar.textContent = '点击任意指令查看依赖；Shift+拖拽可框选局部区间重算统计';
         }
       }
 
@@ -404,11 +485,11 @@
     }
 
     // -----------------------------------------------------------------------
-    // 2. Fast 60fps Path: Canvas-only Repaint (ZERO DOM rebuild / ZERO jitter)
+    // 2. Fast 60fps Path: Detailed AIC + AIV1 + AIV2 Architecture + Timeline
     // -----------------------------------------------------------------------
-    function renderSimplifiedCanvas(trackKey, ver, an) {
+    function renderDetailedDataflowCanvas(trackKey, pVer, an) {
       const canvas = document.getElementById('pipeSimpleCanvas' + trackKey);
-      if (!canvas || !an) return null;
+      if (!canvas || !an || !pVer) return null;
       const slot = document.getElementById('pipeSimpleSlot' + trackKey);
       if (slot && slot.hidden) return null;
 
@@ -416,125 +497,140 @@
       ctx.clearRect(0, 0, w, h);
 
       const state = host.state;
-      const snap = PipelineIR.sampleAtTime(ver, state.playhead);
+      const snap = PipelineIR.sampleAtTime(pVer, state.playhead);
       const activeLaneSet = new Set(snap.active.map(e => e.laneId));
 
-      const sc = Math.min(w / SIMPLE.width, h / SIMPLE.height);
-      const offX = (w - SIMPLE.width * sc) / 2;
-      const offY = (h - SIMPLE.height * sc) / 2;
+      const sc = Math.min((w - 8) / ARCH.width, (h - 8) / ARCH.height);
+      const offX = (w - ARCH.width * sc) / 2;
+      const offY = (h - ARCH.height * sc) / 2;
 
       ctx.save();
       ctx.translate(offX, offY);
       ctx.scale(sc, sc);
 
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.035)';
-      ctx.strokeStyle = 'rgba(37, 99, 235, 0.16)';
-      ctx.lineWidth = 1;
-      drawRoundRect(ctx, 102, 14, 310, 204, 10);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#2563eb';
-      ctx.font = '600 10px "Segoe UI Variable Text", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('AIC · 矩阵核通路', 112, 26);
-
-      ctx.fillStyle = 'rgba(79, 70, 229, 0.035)';
-      ctx.strokeStyle = 'rgba(79, 70, 229, 0.16)';
-      drawRoundRect(ctx, 102, 272, 310, 140, 10);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#4f46e5';
-      ctx.fillText('AIV1 / AIV2 · 双向量核通路', 112, 285);
-
-      for (const edge of SIMPLE.edges) {
-        const pct = Math.max(...edge.lanes.map(l => an.laneUtilPct[l] || 0));
-        const isLive = edge.lanes.some(l => activeLaneSet.has(l));
-        const isFocused = edge.lanes.includes(state.focusedLane);
-        const pts = edge.points;
-        const baseW = 1.6 + Math.min(4.2, (pct / 100) * 4.5);
-
+      // 1. Subcore Enclosures: AIC, AIV1, AIV2 (explicitly separated!)
+      for (const scBox of ARCH.subcores) {
+        const [x, y, bw, bh] = scBox.rect;
         ctx.save();
-        ctx.globalAlpha = isLive || isFocused ? 0.96 : (pct > 1 ? 0.52 : 0.2);
-        const p0 = pts[0], p1 = pts[pts.length - 1];
-        drawArrow(ctx, p0[0], p0[1], p1[0], p1[1], edge.color, isLive ? baseW + 1.4 : baseW, isLive ? 8.5 : 6.5);
-        if (edge.bidirectional) {
-          drawArrow(ctx, p1[0], p1[1], p0[0], p0[1], edge.color, isLive ? baseW + 1.4 : baseW, 6.5);
-        }
-
-        if (isLive) {
-          const t = (state.animPhase * 0.85) % 1;
-          const px = p0[0] + (p1[0] - p0[0]) * t;
-          const py = p0[1] + (p1[1] - p0[1]) * t;
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = edge.color;
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-
-        const mx = (p0[0] + p1[0]) / 2;
-        const my = (p0[1] + p1[1]) / 2 - 8;
-        ctx.globalAlpha = 1;
-        ctx.font = (isLive ? '700 ' : '600 ') + '9.5px "Cascadia Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = isLive ? edge.color : '#475569';
-        ctx.fillText(`${edge.label} ${pct.toFixed(0)}%`, mx, my);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#dadce0';
+        ctx.lineWidth = 1.3;
+        drawRoundRect(ctx, x, y, bw, bh, 10);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = scBox.accent;
+        ctx.font = '700 10.5px "Google Sans", "Segoe UI Variable Text", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(scBox.label, x + 10, y + 14);
         ctx.restore();
       }
 
+      // 2. Datapaths (GM / On-Chip / Compute / Cross-Core Fusion FixP->UB1/2 & UB1/2<->L1 / SSBuf)
+      for (const edge of ARCH.edges) {
+        const pct = Math.max(...edge.lanes.map(l => an.laneUtilPct[l] || 0));
+        const isLive = edge.lanes.some(l => activeLaneSet.has(l));
+        const isFocused = edge.lanes.includes(state.focusedLane);
+        const baseW = edge.group === 'sync' ? 1.3 : (1.4 + Math.min(2.8, (pct / 100) * 3.0));
+
+        ctx.save();
+        ctx.globalAlpha = isLive || isFocused ? 0.96 : (pct > 1 ? 0.56 : 0.24);
+        if (isLive) { ctx.shadowColor = edge.color; ctx.shadowBlur = 7; }
+        drawPolylineArrow(ctx, edge.points, edge.color, isLive ? baseW + 1.2 : baseW, isLive ? 7.5 : 5.5, edge.bidirectional);
+
+        if (isLive) {
+          const pt = samplePolyline(edge.points, (state.animPhase * 0.85) % 1);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = edge.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
+        if (edge.label) {
+          const mid = samplePolyline(edge.points, 0.5);
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
+          ctx.font = (isLive ? '700 ' : '600 ') + '8.5px "Roboto Mono", monospace';
+          ctx.textAlign = 'center';
+          const txt = isLive || pct > 1 ? `${edge.label} ${pct.toFixed(0)}%` : edge.label;
+          const tw = ctx.measureText(txt).width + 6;
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          drawRoundRect(ctx, mid.x - tw / 2, mid.y - 6.5, tw, 12, 3);
+          ctx.fill();
+          ctx.fillStyle = isLive ? edge.color : '#5f6368';
+          ctx.fillText(txt, mid.x, mid.y + 2.5);
+        }
+        ctx.restore();
+      }
+
+      // 3. Detailed Hardware Units
       const hits = [];
       const fills = {
-        gm: ['#ccfbf1', '#0d9488'],
-        buffer: ['#fef3c7', '#d97706'],
-        compute: ['#dcfce7', '#16a34a'],
-        fixp: ['#ffe4e6', '#e11d48'],
-        vector: ['#e0e7ff', '#4f46e5'],
-        sync: ['#fee2e2', '#991b1b']
+        gm:      ['#e4f7fb', '#007b83', '#004d52'],
+        buffer:  ['#fef7e0', '#e37400', '#7c3f00'],
+        compute: ['#e6f4ea', '#1e8e3e', '#0d652d'],
+        fixp:    ['#fce8e6', '#d93025', '#a50e0e'],
+        vector:  ['#ede7f6', '#5e35b1', '#311b92'],
+        scalar:  ['#f1f3f4', '#5f6368', '#3c4043'],
+        sync:    ['#a50e0e', '#7f1d1d', '#ffffff']
       };
 
-      for (const node of SIMPLE.nodes) {
+      for (const node of ARCH.nodes) {
         const [x, y, nw, nh] = node.rect;
         const pct = Math.max(...node.lanes.map(l => an.laneUtilPct[l] || 0));
         const isLive = node.lanes.some(l => activeLaneSet.has(l));
         const isFocused = node.lanes.includes(state.focusedLane);
-        const [bg, stroke] = fills[node.kind] || ['#f8fafc', '#64748b'];
+        const [bg, stroke, fg] = fills[node.kind] || fills.scalar;
 
         ctx.save();
-        if (isLive) {
-          ctx.shadowColor = stroke;
-          ctx.shadowBlur = 10;
-        }
+        if (isLive) { ctx.shadowColor = stroke; ctx.shadowBlur = 9; }
         ctx.fillStyle = bg;
-        ctx.strokeStyle = isLive || isFocused ? stroke : '#cbd5e1';
-        ctx.lineWidth = isLive || isFocused ? 2.2 : 1.2;
-        drawRoundRect(ctx, x, y, nw, nh, 8);
-        ctx.fill();
-        ctx.stroke();
+        ctx.strokeStyle = isLive || isFocused ? stroke : '#bdc1c6';
+        ctx.lineWidth = isLive || isFocused ? 2 : 1.1;
+        drawRoundRect(ctx, x, y, nw, nh, 6);
+        ctx.fill(); ctx.stroke();
         ctx.restore();
 
-        if (nh >= 48) {
-          const bw = nw - 16;
-          ctx.fillStyle = 'rgba(15,23,42,0.08)';
-          drawRoundRect(ctx, x + 8, y + nh - 10, bw, 4, 2);
+        // Utilization strip inside bottom of tall/wide units
+        if (nh >= 34 && nw >= 54 && node.kind !== 'gm' && node.kind !== 'sync') {
+          const bw = nw - 10;
+          ctx.fillStyle = 'rgba(32,33,36,0.08)';
+          drawRoundRect(ctx, x + 5, y + nh - 7, bw, 3.5, 2);
           ctx.fill();
           ctx.fillStyle = stroke;
-          drawRoundRect(ctx, x + 8, y + nh - 10, bw * Math.min(1, pct / 100), 4, 2);
+          drawRoundRect(ctx, x + 5, y + nh - 7, bw * Math.min(1, pct / 100), 3.5, 2);
           ctx.fill();
         }
 
-        ctx.fillStyle = '#0f172a';
-        ctx.font = '700 11.5px "Segoe UI Variable Text", sans-serif';
+        ctx.fillStyle = fg;
         ctx.textAlign = 'center';
-        ctx.fillText(node.label, x + nw / 2, y + (nh < 45 ? 16 : 24));
-        ctx.fillStyle = '#475569';
-        ctx.font = '500 9px "Segoe UI Variable Text", sans-serif';
-        ctx.fillText(node.sub, x + nw / 2, y + (nh < 45 ? 29 : 39));
-        if (nh >= 65) {
+        ctx.font = (nh < 30 ? '700 9.5px' : '700 10.5px') + ' "Google Sans", "Segoe UI Variable Text", sans-serif';
+        const cy = node.id === 'GM' ? y + nh / 2 : (y + (nh >= 50 ? nh * 0.40 : nh * 0.50));
+        ctx.fillText(node.label, x + nw / 2, cy);
+
+        if (node.sub && nh >= 32) {
+          ctx.font = '500 8px "Roboto Mono", monospace';
+          ctx.globalAlpha = node.kind === 'sync' ? 0.92 : 0.78;
+          ctx.fillText(node.sub, x + nw / 2, cy + 11, nw - 6);
+          ctx.globalAlpha = 1;
+        }
+        if (nh >= 64 && node.id !== 'GM') {
           ctx.fillStyle = stroke;
-          ctx.font = '700 10px "Cascadia Mono", monospace';
-          ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, y + 54);
+          ctx.font = '700 9.5px "Roboto Mono", monospace';
+          ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, cy + 24);
         }
 
         hits.push({ node, pct, x: offX + x * sc, y: offY + y * sc, w: nw * sc, h: nh * sc });
       }
+
+      if (pVer.isCoreIdle) {
+        ctx.fillStyle = 'rgba(248, 249, 250, 0.72)';
+        ctx.fillRect(0, 0, ARCH.width, ARCH.height);
+        ctx.fillStyle = '#5f6368';
+        ctx.font = '600 15px "Google Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Core #${pVer.selectedCoreId} 当前空闲（未分配指令）`, ARCH.width / 2, ARCH.height / 2);
+      }
+
       simpleHitBoxes[trackKey] = hits;
       ctx.restore();
       return snap;
@@ -553,9 +649,9 @@
       const norm = rawStep / mag;
       const step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * mag;
 
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.fillStyle = '#475569';
-      ctx.font = '10px "Cascadia Mono", monospace';
+      ctx.strokeStyle = '#dadce0';
+      ctx.fillStyle = '#5f6368';
+      ctx.font = '10px "Roboto Mono", monospace';
       ctx.textAlign = 'center';
 
       const first = Math.ceil(viewStart / step) * step;
@@ -567,13 +663,10 @@
 
       if (playhead >= viewStart && playhead <= viewEnd) {
         const px = ((playhead - viewStart) / span) * w;
-        ctx.fillStyle = '#dc2626';
+        ctx.fillStyle = '#d93025';
         ctx.beginPath();
-        ctx.moveTo(px, h);
-        ctx.lineTo(px - 5, h - 8);
-        ctx.lineTo(px + 5, h - 8);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(px, h); ctx.lineTo(px - 5, h - 8); ctx.lineTo(px + 5, h - 8);
+        ctx.closePath(); ctx.fill();
       }
     }
 
@@ -584,7 +677,8 @@
       ctx.clearRect(0, 0, w, h);
 
       const state = host.state;
-      const ver = state.pipeActiveVer === 'A' ? host.getVerA() : host.getVerB();
+      const ver = state.pipeActiveVer === 'A' ? projVerA : projVerB;
+      if (!ver) return;
       const total = Math.max(0.001, state.totalSpan);
 
       for (const ev of ver.events) {
@@ -592,13 +686,13 @@
         const bw = Math.max(1.2, (ev.durUs / total) * w);
         const y = 3 + (ev.laneId / LANES.length) * (h - 6);
         ctx.fillStyle = LANES[ev.laneId].color;
-        ctx.globalAlpha = 0.7;
+        ctx.globalAlpha = 0.72;
         ctx.fillRect(x, y, bw, Math.max(1.5, (h - 6) / LANES.length));
       }
       ctx.globalAlpha = 1;
 
       const px = (state.playhead / total) * w;
-      ctx.strokeStyle = '#dc2626';
+      ctx.strokeStyle = '#d93025';
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
 
@@ -611,11 +705,11 @@
       if (spanEl) spanEl.textContent = (((state.viewEnd - state.viewStart) / total) * 100).toFixed(0) + '%';
     }
 
-    function renderTrackCanvas(trackKey, ver) {
+    function renderTrackCanvas(trackKey, pVer) {
       const block = document.getElementById('pipeTrackBlock' + trackKey);
       if (block && block.hidden) return;
       const canvas = document.getElementById('pipeCanvas' + trackKey);
-      if (!canvas) return;
+      if (!canvas || !pVer) return;
       const { ctx, w, h } = setupCanvas(canvas);
       ctx.clearRect(0, 0, w, h);
 
@@ -626,19 +720,27 @@
 
       for (let i = 0; i < LANES.length; i++) {
         const y = LANE_Y[i];
-        ctx.fillStyle = i === focusedLane ? 'rgba(37, 99, 235, 0.08)' : (i % 2 === 0 ? '#ffffff' : '#f8fafc');
+        ctx.fillStyle = i === focusedLane ? 'rgba(26, 115, 232, 0.08)' : (i % 2 === 0 ? '#ffffff' : '#f8f9fa');
         ctx.fillRect(0, y, w, ROW_H);
         if (i === 6 || i === 10) {
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillStyle = '#e8eaed';
           ctx.fillRect(0, y - GROUP_GAP, w, GROUP_GAP);
         }
+      }
+
+      if (pVer.isCoreIdle) {
+        ctx.fillStyle = '#80868b';
+        ctx.font = '500 13px "Google Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Core #${pVer.selectedCoreId} 当前空闲，无执行指令（点击顶部蓝色/红色活跃核查看流水）`, w / 2, h / 2);
+        return;
       }
 
       const rawStep = span / Math.max(4, Math.floor(w / 95));
       const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
       const norm = rawStep / mag;
       const step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * mag;
-      ctx.strokeStyle = 'rgba(203,213,225,0.45)';
+      ctx.strokeStyle = 'rgba(218,220,224,0.55)';
       ctx.lineWidth = 1;
       for (let t = Math.ceil(viewStart / step) * step; t <= viewEnd; t += step) {
         const gx = xOf(t);
@@ -659,7 +761,7 @@
       }
 
       const byId = new Map();
-      for (const ev of ver.events) {
+      for (const ev of pVer.events) {
         byId.set(ev.id, ev);
         const eEnd = ev.startUs + ev.durUs;
         if (eEnd < viewStart || ev.startUs > viewEnd) continue;
@@ -673,18 +775,18 @@
         const isDim = focusedLane >= 0 && focusedLane !== ev.laneId;
 
         ctx.save();
-        ctx.globalAlpha = isDim ? 0.22 : (ev.slot === 'PONG' ? 0.84 : 0.96);
+        ctx.globalAlpha = isDim ? 0.22 : (ev.slot === 'PONG' ? 0.85 : 0.96);
         ctx.fillStyle = lane.color;
         drawRoundRect(ctx, x1, y, bw, bh, 3);
         ctx.fill();
 
         if (ev.stallCycles > 0 && bw > 6) {
-          ctx.fillStyle = '#f59e0b';
+          ctx.fillStyle = '#f9ab00';
           ctx.fillRect(x1, y, Math.min(4, bw * 0.25), bh);
         }
         if (isSel) {
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = '#0f172a';
+          ctx.strokeStyle = '#202124';
           ctx.lineWidth = 2;
           drawRoundRect(ctx, x1 - 0.5, y - 0.5, bw + 1, bh + 1, 3.5);
           ctx.stroke();
@@ -692,7 +794,7 @@
         if (bw >= 38) {
           ctx.globalAlpha = isDim ? 0.35 : 1;
           ctx.fillStyle = '#ffffff';
-          ctx.font = '600 9.5px "Cascadia Mono", monospace';
+          ctx.font = '600 9.5px "Roboto Mono", monospace';
           ctx.textAlign = 'left';
           const lbl = ev.opcode.length * 6 < bw - 6 ? ev.opcode : lane.short;
           ctx.fillText(lbl, x1 + 4, y + bh - 4);
@@ -705,7 +807,7 @@
         const cx = xOf(cur.startUs);
         const cy = LANE_Y[cur.laneId] + ROW_H / 2;
         ctx.save();
-        ctx.strokeStyle = '#dc2626';
+        ctx.strokeStyle = '#d93025';
         ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 3]);
         for (const dep of cur.deps) {
@@ -733,7 +835,7 @@
 
       if (playhead >= viewStart && playhead <= viewEnd) {
         const px = xOf(playhead);
-        ctx.strokeStyle = '#dc2626';
+        ctx.strokeStyle = '#d93025';
         ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
       }
@@ -741,19 +843,15 @@
 
     function renderFrame() {
       const state = host.state;
-      const verA = host.getVerA();
-      const verB = host.getVerB();
-
-      const snapA = renderSimplifiedCanvas('A', verA, cachedAnA);
-      const snapB = renderSimplifiedCanvas('B', verB, cachedAnB);
+      const snapA = renderDetailedDataflowCanvas('A', projVerA, cachedAnA);
+      const snapB = renderDetailedDataflowCanvas('B', projVerB, cachedAnB);
       const mainSnap = (state.pipeActiveVer === 'A' ? snapA : snapB) || snapB || snapA;
 
-      renderTrackCanvas('A', verA);
-      renderTrackCanvas('B', verB);
+      renderTrackCanvas('A', projVerA);
+      renderTrackCanvas('B', projVerB);
       renderRuler();
       renderMinimap();
 
-      // Lightweight textContent-only updates (zero DOM reflow/jitter!)
       const ph = document.getElementById('pipePlayheadReadout');
       if (ph) ph.textContent = `t = ${fmtTime(state.playhead)}`;
       const winBadge = document.getElementById('pipeWindowBadge');
@@ -761,7 +859,6 @@
       const zr = document.getElementById('pipeZoomReadout');
       if (zr) zr.textContent = (state.totalSpan / Math.max(0.01, state.viewEnd - state.viewStart)).toFixed(1) + '×';
 
-      // Memoized chip DOM update: ONLY touch innerHTML when active lanes actually change!
       const activeChips = document.getElementById('pipeSimpleChips');
       if (activeChips && mainSnap) {
         const activeLaneIds = [...new Set(mainSnap.active.map(e => e.laneId))].sort((a, b) => a - b);
@@ -783,10 +880,9 @@
     // -----------------------------------------------------------------------
     // 3. Interactions
     // -----------------------------------------------------------------------
-    function hitTestTrack(trackKey, ver, canvas, clientX, clientY) {
+    function hitTestTrack(trackKey, pVer, canvas, clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const y = clientY - rect.top;
+      const x = clientX - rect.left, y = clientY - rect.top;
       const { viewStart, viewEnd } = host.state;
       const span = Math.max(0.001, viewEnd - viewStart);
       const tUs = viewStart + (x / Math.max(1, rect.width)) * span;
@@ -795,16 +891,16 @@
       for (let i = 0; i < LANES.length; i++) {
         if (y >= LANE_Y[i] && y <= LANE_Y[i] + ROW_H) { laneId = i; break; }
       }
-      if (laneId < 0) return { tUs, ev: null, laneId: -1 };
+      if (laneId < 0 || !pVer) return { tUs, ev: null, laneId: -1 };
       const tol = span * (3 / Math.max(100, rect.width));
-      const ev = ver.events.find(e => e.laneId === laneId && tUs >= e.startUs - tol && tUs <= e.startUs + e.durUs + tol) || null;
+      const ev = pVer.events.find(e => e.laneId === laneId && tUs >= e.startUs - tol && tUs <= e.startUs + e.durUs + tol) || null;
       return { tUs, ev, laneId };
     }
 
     function bindTrack(trackKey) {
       const canvas = document.getElementById('pipeCanvas' + trackKey);
       if (!canvas) return;
-      const getVer = () => (trackKey === 'A' ? host.getVerA() : host.getVerB());
+      const getVer = () => (trackKey === 'A' ? projVerA : projVerB);
 
       canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -820,8 +916,7 @@
         const span = host.state.viewEnd - host.state.viewStart;
         const canPan = !isRange && span < host.state.totalSpan * 0.99;
         dragState = {
-          trackKey,
-          mode: isRange ? 'range' : (canPan ? 'pan' : 'scrub'),
+          trackKey, mode: isRange ? 'range' : (canPan ? 'pan' : 'scrub'),
           startX: x, curX: x, moved: false,
           origStart: host.state.viewStart, origEnd: host.state.viewEnd,
           width: Math.max(1, rect.width)
@@ -839,8 +934,7 @@
           const span = dragState.origEnd - dragState.origStart;
           let ns = dragState.origStart - dxRatio * span;
           ns = Math.max(0, Math.min(host.state.totalSpan - span, ns));
-          host.state.viewStart = ns;
-          host.state.viewEnd = ns + span;
+          host.state.viewStart = ns; host.state.viewEnd = ns + span;
           renderFrame();
         } else if (dragState.mode === 'range') {
           renderTrackCanvas(trackKey, getVer());
@@ -884,7 +978,7 @@
           const lane = LANES[ev.laneId];
           const bytesTxt = PipelineIR.fmtBytes(ev.bytes);
           host.showTooltip(e.clientX, e.clientY, `
-            <strong>${escHtml(lane.full)} · ${escHtml(ev.opcode)}</strong>
+            <strong>Core #${host.state.selectedCore} · ${escHtml(lane.full)} · ${escHtml(ev.opcode)}</strong>
             ${ev.tensorName ? `<div class="tt-row"><span>数据归属</span><b>${escHtml(ev.tensorName)}${bytesTxt ? ' · ' + bytesTxt : ''}</b></div>` : ''}
             ${ev.bankGroup ? `<div class="tt-row"><span>BankGroup</span><b>${escHtml(ev.bankGroup)}</b></div>` : ''}
             <div class="tt-row"><span>起止时间</span><b>${fmtTime(ev.startUs)} → ${fmtTime(ev.startUs + ev.durUs)}</b></div>
@@ -928,7 +1022,11 @@
         const x = e.clientX - rect.left, y = e.clientY - rect.top;
         const hit = (simpleHitBoxes[trackKey] || []).find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
         if (hit) {
-          host.showTooltip(e.clientX, e.clientY, `<strong>版本 ${trackKey} · ${escHtml(hit.node.label)}</strong><div class="tt-row"><span>${escHtml(hit.node.sub)}</span><b>${hit.pct.toFixed(1)}%</b></div><div class="tt-hint">点击聚焦右侧关联泳道</div>`);
+          host.showTooltip(e.clientX, e.clientY, `
+            <strong>Core #${host.state.selectedCore} · 版本 ${trackKey} · ${escHtml(hit.node.label)}</strong>
+            <div class="tt-row"><span>${escHtml(hit.node.sub)}</span><b>${hit.pct.toFixed(1)}%</b></div>
+            <div class="tt-hint">点击聚焦右侧对应指令泳道</div>
+          `);
         } else {
           host.hideTooltip();
         }
@@ -948,18 +1046,18 @@
           const rect = coreCanvas.getBoundingClientRect();
           const x = e.clientX - rect.left;
           const hit = coreBarHits.find(b => x >= b.x && x <= b.x + b.w);
-          if (hit) {
-            host.state.selectedCore = hit.idx;
-            host.toast(`已聚焦 Core #${hit.idx} (${fmtCycles(hit.val)} cycles)`);
-            host.renderStructure();
-          }
+          if (hit) host.selectCore(hit.idx);
         });
         coreCanvas.addEventListener('mousemove', (e) => {
           const rect = coreCanvas.getBoundingClientRect();
           const x = e.clientX - rect.left;
           const hit = coreBarHits.find(b => x >= b.x && x <= b.x + b.w);
           if (hit) {
-            host.showTooltip(e.clientX, e.clientY, `<strong>Core #${hit.idx}</strong><div class="tt-row"><span>总执行周期</span><b>${hit.val.toLocaleString()} cycles</b></div><div class="tt-hint">点击切换核焦点</div>`);
+            host.showTooltip(e.clientX, e.clientY, `
+              <strong>AI Core #${hit.idx}</strong>
+              <div class="tt-row"><span>执行周期</span><b>${hit.val > 0 ? hit.val.toLocaleString() + ' cycles' : '空闲 (0)'}</b></div>
+              <div class="tt-hint">点击切换到 Core #${hit.idx} 的核内数据流与指令流水</div>
+            `);
           } else host.hideTooltip();
         });
         coreCanvas.addEventListener('mouseleave', () => host.hideTooltip());
@@ -973,15 +1071,14 @@
           const span = host.state.viewEnd - host.state.viewStart;
           const center = ratio * host.state.totalSpan;
           const ns = Math.max(0, Math.min(host.state.totalSpan - span, center - span / 2));
-          host.state.viewStart = ns;
-          host.state.viewEnd = ns + span;
+          host.state.viewStart = ns; host.state.viewEnd = ns + span;
           renderFrame();
         });
       }
     }
 
     bindAll();
-    return { renderStructure, renderFrame, render: renderStructure };
+    return { computeTightSpan, renderStructure, renderFrame, render: renderStructure };
   }
 
   return { create };

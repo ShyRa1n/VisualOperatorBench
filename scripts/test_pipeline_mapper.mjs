@@ -143,6 +143,22 @@ assert.equal(richSnap.active[0].bankGroup, 'BG4-5');
 assert.equal(PipelineIR.fmtBytes(richSnap.active[0].bytes), '32 KB');
 assert.ok(richSnap.bufferResidents.get('AIC.L1')?.length === 1);
 
+// 7b. Per-core projection, Hardware Unit Alerts, and separated AIC/AIV1/AIV2 pipeline architecture
+const simArch = ArchProfiles.SIMPLIFIED_DATAFLOW;
+assert.equal(simArch.subcores.length, 3, 'Pipeline architecture diagram must separate AIC, AIV1, AIV2');
+const simNodeIds = new Set(simArch.nodes.map(n => n.id));
+for (const nid of ['GM', 'SSBUF', 'L1', 'L0A', 'L0B', 'CUBE', 'L0C', 'FIXP', 'V1_VEC', 'V1_UB', 'V2_VEC', 'V2_UB']) {
+  assert.ok(simNodeIds.has(nid), `Missing detailed pipeline node: ${nid}`);
+}
+const projActive = PipelineIR.projectCoreVersion(ver, 2, 32);
+assert.equal(projActive.isCoreIdle, false);
+assert.equal(projActive.selectedCoreId, 2);
+const projIdle = PipelineIR.projectCoreVersion(ver, 30, 32);
+assert.equal(projIdle.isCoreIdle, true);
+assert.equal(projIdle.events.length, 0);
+const alerts = PipelineIR.diagnoseHardwareAlerts(analysis, ver);
+assert.ok(Array.isArray(alerts) && alerts.length >= 1, 'Must diagnose hardware alerts');
+
 // 8. Standalone HTML DOM ID & static asset integrity verification
 function verifyHtmlPage(htmlFile, jsFiles) {
   const html = fs.readFileSync(path.join(root, htmlFile), 'utf-8');
