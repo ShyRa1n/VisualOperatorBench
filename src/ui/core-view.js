@@ -1768,7 +1768,18 @@
           el.classList.toggle('active', on);
           if (on && !firstActiveEl) firstActiveEl = el;
         });
-        if (state.playing && firstActiveEl) firstActiveEl.scrollIntoView({ block: 'nearest' });
+        // Scroll ONLY inside the code container (never scrollIntoView, which jerks the outer page window!)
+        if (state.playing && firstActiveEl) {
+          const elTop = firstActiveEl.offsetTop;
+          const elBot = elTop + firstActiveEl.offsetHeight;
+          const viewTop = srcScroll.scrollTop;
+          const viewBot = viewTop + srcScroll.clientHeight;
+          if (elTop < viewTop) {
+            srcScroll.scrollTop = Math.max(0, elTop - 8);
+          } else if (elBot > viewBot) {
+            srcScroll.scrollTop = Math.max(0, elBot - srcScroll.clientHeight + 8);
+          }
+        }
       }
       if (isaScroll) {
         isaScroll.querySelectorAll('.i-line').forEach(el => {
@@ -1847,7 +1858,7 @@
           return `
             <div class="buf-row">
               <div class="buf-head"><span>${lbl}</span><b class="mono">${readout}</b></div>
-              ${resTxt ? `<div class="buf-res-tags" title="${escHtml(resTxt)}">${escHtml(resTxt)}</div>` : ''}
+              <div class="buf-res-tags${resTxt ? '' : ' idle'}" title="${escHtml(resTxt || '空闲待命')}">${escHtml(resTxt || '空闲待命')}</div>
               <div class="buf-bar"><i style="width:${Math.min(100, val)}%;background:${col}"></i></div>
             </div>
           `;
