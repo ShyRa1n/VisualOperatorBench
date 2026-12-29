@@ -67,98 +67,102 @@
     name: 'AICORE · 1 AIC + 2 AIV 融合直通架构',
     shortName: 'Ascend 950DT / A5 (1 AIC : 2 AIV)',
     freqGhz: 1.65,
-    canvas: { width: 1000, height: 860 },
+    canvas: { width: 1100, height: 776 },
+    capacityGrid: { cellKb: 1, cellSize: 8, gap: 0, pad: 0 },
     subcores: [
-      { id: 'AIC',  label: 'AIC (AI Cube Core)',       rect: [165, 22, 815, 344], accent: '#2563eb' },
-      { id: 'AIV1', label: 'AIV1 (AI Vector Core 1)',  rect: [165, 386, 815, 218], accent: '#4f46e5' },
-      { id: 'AIV2', label: 'AIV2 (AI Vector Core 2)',  rect: [165, 622, 815, 218], accent: '#7c3aed' }
+      { id: 'AIV1', label: 'AIV0 (AI Vector Core 0)',  rect: [294, 14, 790, 144], accent: '#15803d' },
+      { id: 'AIC',  label: 'AIC (AI Cube Core)',       rect: [294, 196, 790, 384], accent: '#2563eb' },
+      { id: 'AIV2', label: 'AIV1 (AI Vector Core 1)',  rect: [294, 618, 790, 144], accent: '#047857' }
     ],
     units: [
-      // External GM Bus
-      { id: 'OUT',          parent: null,   kind: 'gm',      label: 'OUT', sublabel: 'GM / HBM', rect: [18, 22, 74, 818], capacityLabel: 'HBM3E · 1.6 TB/s' },
+      // External GM / HBM (uniform 16x90 fine 8x8px grid = 1440 cells, colored by tensor/tile) & Shared L2 Cache (128 MB)
+      { id: 'OUT',          parent: null,   kind: 'gm',      label: 'GM', sublabel: '96GiB · 4TB/s', rect: [22, 26, 128, 720], gmGrid: { cols: 16, rows: 90, cellSize: 8 }, capacityLabel: 'HBM3E · 96 GiB · 4.0 TB/s (单核 Tile 细格切分)' },
+      { id: 'L2',           parent: null,   kind: 'l2',      label: 'L2', sublabel: '128MB',         rect: [204, 46, 30, 684], capacityLabel: '共享 L2 Cache · 128 MB (非等比)' },
 
-      // Cross-core Scalar Sync Hub
-      { id: 'SSBuf',        parent: null,   kind: 'sync',    label: 'SSBuf', sublabel: '核间同步', rect: [106, 444, 52, 34], capacityLabel: 'Shared Scalar Sync Flag' },
+      // Hidden compatibility anchor for legacy sync tests (not drawn on canvas)
+      { id: 'SSBuf',        parent: null,   kind: 'sync',    label: 'SSBuf', sublabel: '同步', rect: [1046, 370, 44, 36], hidden: true, capacityLabel: 'Shared Scalar Sync Flag' },
 
-      // AIC internal modules (faithful to reference AICORE topology)
-      { id: 'AIC.L1',       parent: 'AIC',  kind: 'buffer',  label: 'L1',     sublabel: '512 KB',   rect: [228, 52, 138, 174], capacityKb: 512 },
-      { id: 'AIC.L0A',      parent: 'AIC',  kind: 'buffer',  label: 'L0A',    sublabel: '64 KB',    rect: [442, 54, 82, 34],   capacityKb: 64 },
-      { id: 'AIC.L0B',      parent: 'AIC',  kind: 'buffer',  label: 'L0B',    sublabel: '64 KB',    rect: [442, 98, 82, 34],   capacityKb: 64 },
-      { id: 'AIC.BT',       parent: 'AIC',  kind: 'buffer',  label: 'BT Buf', sublabel: 'Bias',     rect: [442, 142, 82, 34],  capacityKb: 16 },
-      { id: 'AIC.FP',       parent: 'AIC',  kind: 'buffer',  label: 'FP Buf', sublabel: 'Quant',    rect: [442, 188, 82, 34],  capacityKb: 16 },
-      { id: 'AIC.CUBE',     parent: 'AIC',  kind: 'compute', label: 'CUBE',   sublabel: 'MMA 16×16',rect: [586, 56, 152, 126], peakLabel: 'BF16 / FP8 Matrix' },
-      { id: 'AIC.L0C',      parent: 'AIC',  kind: 'buffer',  label: 'L0C',    sublabel: '256 KB',   rect: [786, 56, 74, 152],  capacityKb: 256 },
-      { id: 'AIC.FixP',     parent: 'AIC',  kind: 'compute', label: 'FixP',   sublabel: 'FixPipe 后处理 & 路由', rect: [228, 256, 712, 42], peakLabel: 'L0C → GM / L1 / UB' },
-      { id: 'AIC.SCALAR',   parent: 'AIC',  kind: 'scalar',  label: 'SCALAR', sublabel: 'AIC Ctrl', rect: [188, 316, 98, 34],  peakLabel: 'Scalar Issue' },
+      // AIV0 internal modules (TOP — internal id AIV1 kept for IR/test compatibility; displayed as AIV0)
+      { id: 'AIV1.UB',      parent: 'AIV1', kind: 'buffer',  label: 'UB0',    sublabel: '256 KB',       rect: [372, 62, 256, 64],  capacityKb: 256, grid: { cols: 32, rows: 8, splitAxis: 'col', bankGroups: 8, badgeColor: '#15803d', labelPos: 'top' } },
+      { id: 'AIV1.REG',     parent: 'AIV1', kind: 'buffer',  label: 'REG0',   sublabel: '8 KB',         rect: [798, 130, 32, 16],  capacityKb: 8,   grid: { cols: 4,  rows: 2, splitAxis: 'none', badgeColor: '#047857', labelPos: 'right', compactBadge: true } },
+      { id: 'AIV1.VECTOR',  parent: 'AIV1', kind: 'compute', label: 'VEC0',   sublabel: 'SIMD / 非线性', rect: [740, 56, 148, 52],  computeStyle: 'simd' },
+      { id: 'AIV1.SFU',     parent: 'AIV1', kind: 'compute', label: 'VEC0',   sublabel: 'Exp/Rsqrt',    rect: [740, 56, 148, 52],  hidden: true, aliasTo: 'AIV1.VECTOR' },
+      { id: 'AIV1.SCALAR',  parent: 'AIV1', kind: 'scalar',  label: 'Scalar', sublabel: 'AIV0',         rect: [956, 66, 102, 32] },
 
-      // AIV1 internal modules
-      { id: 'AIV1.SCALAR',  parent: 'AIV1', kind: 'scalar',  label: 'SCALAR',   sublabel: 'AIV1 Ctrl', rect: [188, 412, 96, 32] },
-      { id: 'AIV1.VECTOR',  parent: 'AIV1', kind: 'compute', label: 'VECTOR',   sublabel: 'SIMD 256B', rect: [426, 412, 232, 36] },
-      { id: 'AIV1.REG',     parent: 'AIV1', kind: 'buffer',  label: 'Register', sublabel: '32×VR',     rect: [484, 470, 118, 34], capacityKb: 8 },
-      { id: 'AIV1.SFU',     parent: 'AIV1', kind: 'compute', label: 'SFU',      sublabel: 'Exp/Rsqrt', rect: [684, 464, 108, 40] },
-      { id: 'AIV1.UB',      parent: 'AIV1', kind: 'buffer',  label: 'UB',       sublabel: 'Unified Buffer · 256 KB', rect: [228, 534, 712, 48], capacityKb: 256 },
+      // AIC internal modules (CENTER — ALL SRAM strictly 1 cell = 1 KB, 8x8px seamless hairline grid)
+      { id: 'AIC.L1',       parent: 'AIC',  kind: 'buffer',  label: 'L1',     sublabel: '512 KB',   rect: [372, 260, 128, 256], capacityKb: 512, grid: { cols: 16, rows: 32, splitAxis: 'row', bankGroups: 8, badgeColor: '#2563eb', labelPos: 'top' } },
+      { id: 'AIC.L0A',      parent: 'AIC',  kind: 'buffer',  label: 'L0A',    sublabel: '64 KB',    rect: [594, 252, 64, 64],   capacityKb: 64,  grid: { cols: 8,  rows: 8,  splitAxis: 'row', badgeColor: '#2563eb', labelPos: 'top' } },
+      { id: 'AIC.L0B',      parent: 'AIC',  kind: 'buffer',  label: 'L0B',    sublabel: '64 KB',    rect: [594, 336, 64, 64],   capacityKb: 64,  grid: { cols: 8,  rows: 8,  splitAxis: 'row', badgeColor: '#2563eb', labelPos: 'top' } },
+      { id: 'AIC.BT',       parent: 'AIC',  kind: 'buffer',  label: 'BT',     sublabel: '16 KB',    rect: [594, 424, 64, 16],   capacityKb: 16,  grid: { cols: 8,  rows: 2,  splitAxis: 'none', badgeColor: '#2563eb', labelPos: 'top', compactBadge: true } },
+      { id: 'AIC.FP',       parent: 'AIC',  kind: 'buffer',  label: 'FP',     sublabel: '16 KB',    rect: [594, 476, 64, 16],   capacityKb: 16,  grid: { cols: 8,  rows: 2,  splitAxis: 'none', badgeColor: '#2563eb', labelPos: 'top', compactBadge: true } },
+      { id: 'AIC.SCALAR',   parent: 'AIC',  kind: 'scalar',  label: 'Scalar', sublabel: 'AIC',      rect: [736, 210, 118, 32],  peakLabel: 'Scalar Issue' },
+      { id: 'AIC.CUBE',     parent: 'AIC',  kind: 'compute', label: 'CUBE',   sublabel: 'MMA 16×16',rect: [736, 260, 118, 180], peakLabel: 'BF16 / FP8 / FP4 Matrix', computeStyle: 'mma' },
+      { id: 'AIC.FixP',     parent: 'AIC',  kind: 'compute', label: 'FixPipe',sublabel: '后处理路由',rect: [736, 464, 118, 42],  peakLabel: 'L0C → GM / L1 / UB', computeStyle: 'fixp' },
+      { id: 'AIC.L0C',      parent: 'AIC',  kind: 'buffer',  label: 'L0C',    sublabel: '256 KB',   rect: [932, 286, 128, 128], capacityKb: 256, grid: { cols: 16, rows: 16, splitAxis: 'row', bankGroups: 4, badgeColor: '#2563eb', labelPos: 'top' } },
 
-      // AIV2 internal modules
-      { id: 'AIV2.SCALAR',  parent: 'AIV2', kind: 'scalar',  label: 'SCALAR',   sublabel: 'AIV2 Ctrl', rect: [188, 648, 96, 32] },
-      { id: 'AIV2.VECTOR',  parent: 'AIV2', kind: 'compute', label: 'VECTOR',   sublabel: 'SIMD 256B', rect: [426, 648, 232, 36] },
-      { id: 'AIV2.REG',     parent: 'AIV2', kind: 'buffer',  label: 'Register', sublabel: '32×VR',     rect: [484, 706, 118, 34], capacityKb: 8 },
-      { id: 'AIV2.SFU',     parent: 'AIV2', kind: 'compute', label: 'SFU',      sublabel: 'Exp/Rsqrt', rect: [684, 700, 108, 40] },
-      { id: 'AIV2.UB',      parent: 'AIV2', kind: 'buffer',  label: 'UB',       sublabel: 'Unified Buffer · 256 KB', rect: [228, 770, 712, 48], capacityKb: 256 }
+      // AIV1 internal modules (BOTTOM — internal id AIV2 kept for IR/test compatibility; displayed as AIV1)
+      { id: 'AIV2.UB',      parent: 'AIV2', kind: 'buffer',  label: 'UB1',    sublabel: '256 KB',       rect: [372, 646, 256, 64], capacityKb: 256, grid: { cols: 32, rows: 8, splitAxis: 'col', bankGroups: 8, badgeColor: '#15803d', labelPos: 'top' } },
+      { id: 'AIV2.REG',     parent: 'AIV2', kind: 'buffer',  label: 'REG1',   sublabel: '8 KB',         rect: [798, 728, 32, 16],  capacityKb: 8,   grid: { cols: 4,  rows: 2, splitAxis: 'none', badgeColor: '#047857', labelPos: 'right', compactBadge: true } },
+      { id: 'AIV2.VECTOR',  parent: 'AIV2', kind: 'compute', label: 'VEC1',   sublabel: 'SIMD / 非线性', rect: [740, 652, 148, 52],  computeStyle: 'simd' },
+      { id: 'AIV2.SFU',     parent: 'AIV2', kind: 'compute', label: 'VEC1',   sublabel: 'Exp/Rsqrt',    rect: [740, 652, 148, 52],  hidden: true, aliasTo: 'AIV2.VECTOR' },
+      { id: 'AIV2.SCALAR',  parent: 'AIV2', kind: 'scalar',  label: 'Scalar', sublabel: 'AIV1',         rect: [956, 662, 102, 32] }
     ],
     /**
-     * Orthogonal corridor-routed datapaths organized into 4 toggleable visual layers:
-     * - gm_io:             MTE2, MTE3, FixP->GM (external HBM traffic)
-     * - intra_compute:     MTE1, Cube (M), FixP internal (F), Vector/SFU (V)
-     * - cross_core_fusion: FixP->AIV1/AIV2 UB, AIV1/AIV2 UB <-> AIC L1
-     * - scalar_sync:       Scalar (S) and SSBuf cross-core sync signals
+     * Orthogonal corridor-routed datapaths organized into visual layers.
+     * Sandwich topology (AIV1 top / AIC center / AIV2 bottom) with GM Tile Panel <-> L2 <-> Core fabric.
      */
     paths: [
-      // Layer 1: GM I/O
-      { id: 'path_gm_to_l1',       layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'OUT',       to: 'AIC.L1',   color: '#2563eb', points: [[92, 92], [228, 92]] },
-      { id: 'path_gm_to_l0b',      layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'OUT',       to: 'AIC.L0B',  color: '#3b82f6', points: [[92, 128], [214, 128], [214, 115], [442, 115]], dashed: true },
-      { id: 'path_fixp_to_gm',     layer: 'gm_io', pipe: 'FIXP_GM', label: 'FixP→GM',   from: 'AIC.FixP',  to: 'OUT',      color: '#e11d48', points: [[228, 277], [92, 277]] },
-      { id: 'path_gm_to_aiv1_ub',  layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'OUT',       to: 'AIV1.UB',  color: '#2563eb', points: [[92, 550], [228, 550]] },
-      { id: 'path_aiv1_ub_to_gm',  layer: 'gm_io', pipe: 'MTE3',    label: 'MTE3',      from: 'AIV1.UB',   to: 'OUT',      color: '#1d4ed8', points: [[228, 568], [92, 568]] },
-      { id: 'path_gm_to_aiv2_ub',  layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'OUT',       to: 'AIV2.UB',  color: '#2563eb', points: [[92, 786], [228, 786]] },
-      { id: 'path_aiv2_ub_to_gm',  layer: 'gm_io', pipe: 'MTE3',    label: 'MTE3',      from: 'AIV2.UB',   to: 'OUT',      color: '#1d4ed8', points: [[228, 804], [92, 804]] },
+      // Layer 1: GM <-> L2 <-> Core I/O (strict Ascend A5 hardware datapaths)
+      { id: 'path_gm_to_l2',       layer: 'gm_io', pipe: 'MTE2',    label: '',          from: 'OUT',       to: 'L2',       color: '#2563eb', points: [[150, 360], [204, 360]] },
+      { id: 'path_l2_to_gm',       layer: 'gm_io', pipe: 'MTE3',    label: '',          from: 'L2',        to: 'OUT',      color: '#1d4ed8', points: [[204, 416], [150, 416]] },
+      { id: 'path_gm_to_l1',       layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'L2',        to: 'AIC.L1',   color: '#2563eb', points: [[234, 340], [372, 340]] },
+      { id: 'path_l1_to_gm',       layer: 'gm_io', pipe: 'MTE3',    label: 'MTE3',      from: 'AIC.L1',    to: 'L2',       color: '#1d4ed8', points: [[372, 382], [234, 382]] },
+      { id: 'path_gm_to_l0b',      layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'L2',        to: 'AIC.L0B',  color: '#3b82f6', points: [[234, 384], [342, 384], [342, 240], [580, 240], [580, 368], [594, 368]], dashed: true, hideIdle: true },
+      { id: 'path_fixp_to_gm',     layer: 'gm_io', pipe: 'FIXP_GM', label: 'FixP→L2',   from: 'AIC.FixP',  to: 'L2',       color: '#e11d48', points: [[736, 496], [522, 496], [522, 548], [234, 548]] },
+      { id: 'path_gm_to_aiv1_ub',  layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'L2',        to: 'AIV1.UB',  color: '#2563eb', points: [[234, 80], [372, 80]] },
+      { id: 'path_aiv1_ub_to_gm',  layer: 'gm_io', pipe: 'MTE3',    label: 'MTE3',      from: 'AIV1.UB',   to: 'L2',       color: '#1d4ed8', points: [[372, 108], [234, 108]] },
+      { id: 'path_gm_to_aiv2_ub',  layer: 'gm_io', pipe: 'MTE2',    label: 'MTE2',      from: 'L2',        to: 'AIV2.UB',  color: '#2563eb', points: [[234, 664], [372, 664]] },
+      { id: 'path_aiv2_ub_to_gm',  layer: 'gm_io', pipe: 'MTE3',    label: 'MTE3',      from: 'AIV2.UB',   to: 'L2',       color: '#1d4ed8', points: [[372, 692], [234, 692]] },
 
       // Layer 2: Intra-Core Load & Compute
-      { id: 'path_l1_to_l0a',      layer: 'intra_compute', pipe: 'MTE1',    label: 'MTE1',  from: 'AIC.L1',      to: 'AIC.L0A',    color: '#0891b2', points: [[366, 71], [442, 71]] },
-      { id: 'path_l1_to_l0b',      layer: 'intra_compute', pipe: 'MTE1',    label: 'MTE1',  from: 'AIC.L1',      to: 'AIC.L0B',    color: '#0891b2', points: [[366, 115], [442, 115]] },
-      { id: 'path_l1_to_bt',       layer: 'intra_compute', pipe: 'MTE1',    label: 'MTE1',  from: 'AIC.L1',      to: 'AIC.BT',     color: '#0891b2', points: [[366, 159], [442, 159]] },
-      { id: 'path_l1_to_fp',       layer: 'intra_compute', pipe: 'FIXP_UB', label: 'F',     from: 'AIC.L1',      to: 'AIC.FP',     color: '#e11d48', points: [[366, 205], [442, 205]] },
-      { id: 'path_l0_to_cube',     layer: 'intra_compute', pipe: 'CUBE',    label: 'M',     from: 'AIC.L0A',     to: 'AIC.CUBE',   color: '#16a34a', points: [[524, 71], [586, 71]] },
-      { id: 'path_l0b_to_cube',    layer: 'intra_compute', pipe: 'CUBE',    label: 'M',     from: 'AIC.L0B',     to: 'AIC.CUBE',   color: '#16a34a', points: [[524, 115], [586, 115]] },
-      { id: 'path_bt_to_cube',     layer: 'intra_compute', pipe: 'CUBE',    label: 'M',     from: 'AIC.BT',      to: 'AIC.CUBE',   color: '#16a34a', points: [[524, 159], [586, 159]] },
-      { id: 'path_cube_to_l0c',    layer: 'intra_compute', pipe: 'CUBE',    label: 'M',     from: 'AIC.CUBE',    to: 'AIC.L0C',    color: '#16a34a', points: [[738, 120], [786, 120]] },
-      { id: 'path_l0c_to_fixp',    layer: 'intra_compute', pipe: 'FIXP_GM', label: 'F',     from: 'AIC.L0C',     to: 'AIC.FixP',   color: '#e11d48', points: [[823, 208], [823, 256]] },
-      { id: 'path_fp_to_fixp',     layer: 'intra_compute', pipe: 'FIXP_GM', label: 'F',     from: 'AIC.FP',      to: 'AIC.FixP',   color: '#e11d48', points: [[483, 222], [483, 256]] },
-      { id: 'path_fixp_to_l1',     layer: 'intra_compute', pipe: 'FIXP_UB', label: 'F→L1',  from: 'AIC.FixP',    to: 'AIC.L1',     color: '#be123c', points: [[262, 256], [262, 226]] },
+      { id: 'path_l1_to_l0a',      layer: 'intra_compute', pipe: 'MTE1',    label: 'MTE1',    from: 'AIC.L1',      to: 'AIC.L0A',    color: '#0891b2', points: [[500, 284], [594, 284]] },
+      { id: 'path_l1_to_l0b',      layer: 'intra_compute', pipe: 'MTE1',    label: 'MTE1',    from: 'AIC.L1',      to: 'AIC.L0B',    color: '#0891b2', points: [[500, 368], [594, 368]] },
+      { id: 'path_l1_to_bt',       layer: 'intra_compute', pipe: 'MTE1',    label: 'MTE1',    from: 'AIC.L1',      to: 'AIC.BT',     color: '#0891b2', points: [[500, 432], [594, 432]] },
+      { id: 'path_l1_to_fp',       layer: 'intra_compute', pipe: 'FIXP_UB', label: 'FixPipe', from: 'AIC.L1',      to: 'AIC.FP',     color: '#d97706', points: [[500, 484], [594, 484]] },
+      { id: 'path_l0_to_cube',     layer: 'intra_compute', pipe: 'CUBE',    label: 'M',       from: 'AIC.L0A',     to: 'AIC.CUBE',   color: '#16a34a', points: [[658, 284], [736, 284]] },
+      { id: 'path_l0b_to_cube',    layer: 'intra_compute', pipe: 'CUBE',    label: 'M',       from: 'AIC.L0B',     to: 'AIC.CUBE',   color: '#16a34a', points: [[658, 368], [736, 368]] },
+      { id: 'path_bt_to_cube',     layer: 'intra_compute', pipe: 'CUBE',    label: 'M',       from: 'AIC.BT',      to: 'AIC.CUBE',   color: '#16a34a', points: [[658, 432], [736, 432]] },
+      { id: 'path_cube_to_l0c',    layer: 'intra_compute', pipe: 'CUBE',    label: 'M',       from: 'AIC.CUBE',    to: 'AIC.L0C',    color: '#16a34a', points: [[854, 350], [932, 350]] },
+      { id: 'path_l0c_to_fixp',    layer: 'intra_compute', pipe: 'FIXP_GM', label: 'FixPipe', from: 'AIC.L0C',     to: 'AIC.FixP',   color: '#d97706', points: [[996, 414], [996, 485], [854, 485]] },
+      { id: 'path_fp_to_fixp',     layer: 'intra_compute', pipe: 'FIXP_GM', label: 'F',       from: 'AIC.FP',      to: 'AIC.FixP',   color: '#d97706', points: [[658, 484], [736, 484]] },
+      { id: 'path_fixp_to_l1',     layer: 'intra_compute', pipe: 'FIXP_UB', label: 'F→L1',    from: 'AIC.FixP',    to: 'AIC.L1',     color: '#be123c', points: [[736, 502], [532, 502], [532, 534], [480, 534], [480, 516]] },
 
-      // AIV1 / AIV2 Vector & SFU
-      { id: 'path_aiv1_vec',       layer: 'intra_compute', pipe: 'VECTOR',  label: 'V',     from: 'AIV1.UB',     to: 'AIV1.VECTOR',color: '#4f46e5', points: [[543, 534], [543, 504], [543, 470], [543, 448]], bidirectional: true },
-      { id: 'path_aiv1_sfu',       layer: 'intra_compute', pipe: 'VECTOR',  label: 'SFU',   from: 'AIV1.UB',     to: 'AIV1.SFU',   color: '#7c3aed', points: [[738, 534], [738, 504]], bidirectional: true },
-      { id: 'path_aiv2_vec',       layer: 'intra_compute', pipe: 'VECTOR',  label: 'V',     from: 'AIV2.UB',     to: 'AIV2.VECTOR',color: '#7c3aed', points: [[543, 770], [543, 740], [543, 706], [543, 684]], bidirectional: true },
-      { id: 'path_aiv2_sfu',       layer: 'intra_compute', pipe: 'VECTOR',  label: 'SFU',   from: 'AIV2.UB',     to: 'AIV2.SFU',   color: '#7c3aed', points: [[738, 770], [738, 740]], bidirectional: true },
+      // AIV0 / AIV1 Vector (dual directional UB <-> VEC + VEC <-> REG links matching A5 hardware)
+      { id: 'path_aiv1_vec',       layer: 'intra_compute', pipe: 'VECTOR',  label: '',        from: 'AIV1.UB',     to: 'AIV1.VECTOR', color: '#15803d', points: [[628, 72], [740, 72]] },
+      { id: 'path_aiv1_vec_wb',    layer: 'intra_compute', pipe: 'VECTOR',  label: '',        from: 'AIV1.VECTOR', to: 'AIV1.UB',     color: '#15803d', points: [[740, 94], [628, 94]] },
+      { id: 'path_aiv1_vec_reg',   layer: 'intra_compute', pipe: 'VECTOR',  label: '',        from: 'AIV1.VECTOR', to: 'AIV1.REG',    color: '#047857', points: [[814, 108], [814, 130]], bidirectional: true },
+      { id: 'path_aiv1_sfu',       layer: 'intra_compute', pipe: 'VECTOR',  label: 'VEC0',    from: 'AIV1.UB',     to: 'AIV1.VECTOR', color: '#15803d', points: [[628, 72], [740, 72]], hideIdle: true },
+      { id: 'path_aiv2_vec',       layer: 'intra_compute', pipe: 'VECTOR',  label: '',        from: 'AIV2.UB',     to: 'AIV2.VECTOR', color: '#047857', points: [[628, 668], [740, 668]] },
+      { id: 'path_aiv2_vec_wb',    layer: 'intra_compute', pipe: 'VECTOR',  label: '',        from: 'AIV2.VECTOR', to: 'AIV2.UB',     color: '#047857', points: [[740, 690], [628, 690]] },
+      { id: 'path_aiv2_vec_reg',   layer: 'intra_compute', pipe: 'VECTOR',  label: '',        from: 'AIV2.VECTOR', to: 'AIV2.REG',    color: '#047857', points: [[814, 704], [814, 728]], bidirectional: true },
+      { id: 'path_aiv2_sfu',       layer: 'intra_compute', pipe: 'VECTOR',  label: 'VEC1',    from: 'AIV2.UB',     to: 'AIV2.VECTOR', color: '#047857', points: [[628, 668], [740, 668]], hideIdle: true },
 
-      // Layer 3: Cross-Core On-Chip Fusion Direct Corridors (clean orthogonal bus lanes!)
-      // Left Corridor: AIV1/AIV2 UB <-> AIC.L1
-      { id: 'path_aiv1_ub_to_l1',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'UB1→L1',    from: 'AIV1.UB',  to: 'AIC.L1',  color: '#991b1b', points: [[312, 534], [312, 226]] },
-      { id: 'path_l1_to_aiv1_ub',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'L1→UB1',    from: 'AIC.L1',   to: 'AIV1.UB', color: '#b91c1c', points: [[332, 226], [332, 534]] },
-      { id: 'path_aiv2_ub_to_l1',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'UB2→L1',    from: 'AIV2.UB',  to: 'AIC.L1',  color: '#991b1b', points: [[352, 770], [352, 226]] },
-      { id: 'path_l1_to_aiv2_ub',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'L1→UB2',    from: 'AIC.L1',   to: 'AIV2.UB', color: '#b91c1c', points: [[372, 226], [372, 770]] },
+      // Layer 3: Cross-Core On-Chip Fusion (AIV0 top <-> AIC center <-> AIV1 bottom, ZERO subcore crossings!)
+      { id: 'path_aiv1_ub_to_l1',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'UB0→L1',   from: 'AIV1.UB',  to: 'AIC.L1',  color: '#0f766e', points: [[406, 126], [406, 260]] },
+      { id: 'path_l1_to_aiv1_ub',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'L1→UB0',   from: 'AIC.L1',   to: 'AIV1.UB', color: '#2563eb', points: [[456, 260], [456, 126]] },
+      { id: 'path_aiv2_ub_to_l1',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'UB1→L1',   from: 'AIV2.UB',  to: 'AIC.L1',  color: '#0f766e', points: [[406, 646], [406, 516]] },
+      { id: 'path_l1_to_aiv2_ub',  layer: 'cross_core_fusion', pipe: 'UB_L1',   label: 'L1→UB1',   from: 'AIC.L1',   to: 'AIV2.UB', color: '#2563eb', points: [[456, 516], [456, 646]] },
 
-      // Right Corridor: AIC.FixP -> AIV1.UB / AIV2.UB
-      { id: 'path_fixp_to_aiv1_ub',layer: 'cross_core_fusion', pipe: 'FIXP_UB', label: 'FixP→UB1',  from: 'AIC.FixP', to: 'AIV1.UB', color: '#991b1b', points: [[898, 298], [898, 534]] },
-      { id: 'path_fixp_to_aiv2_ub',layer: 'cross_core_fusion', pipe: 'FIXP_UB', label: 'FixP→UB2',  from: 'AIC.FixP', to: 'AIV2.UB', color: '#b91c1c', points: [[868, 298], [868, 770]] },
+      { id: 'path_fixp_to_aiv1_ub',layer: 'cross_core_fusion', pipe: 'FIXP_UB', label: 'FixP→UB0', from: 'AIC.FixP', to: 'AIV1.UB', color: '#b45309', points: [[832, 506], [832, 534], [1072, 534], [1072, 175], [596, 175], [596, 126]] },
+      { id: 'path_fixp_to_aiv2_ub',layer: 'cross_core_fusion', pipe: 'FIXP_UB', label: 'FixP→UB1', from: 'AIC.FixP', to: 'AIV2.UB', color: '#b45309', points: [[798, 506], [798, 599], [596, 599], [596, 646]] },
 
-      // Layer 4: Scalar & SSBuf Cross-Core Sync
-      { id: 'path_gm_scalar',      layer: 'scalar_sync', pipe: 'SCALAR', label: 'S',     from: 'OUT',         to: 'AIC.SCALAR',  color: '#64748b', points: [[92, 333], [188, 333]], bidirectional: true },
-      { id: 'path_aiv1_scalar_ub', layer: 'scalar_sync', pipe: 'SCALAR', label: 'S',     from: 'AIV1.SCALAR', to: 'AIV1.UB',     color: '#64748b', points: [[244, 444], [244, 534]], bidirectional: true },
-      { id: 'path_aiv2_scalar_ub', layer: 'scalar_sync', pipe: 'SCALAR', label: 'S',     from: 'AIV2.SCALAR', to: 'AIV2.UB',     color: '#64748b', points: [[244, 680], [244, 770]], bidirectional: true },
-      { id: 'path_ssbuf_aic',      layer: 'scalar_sync', pipe: 'SYNC',   label: 'Sync',  from: 'SSBuf',       to: 'AIC.SCALAR',  color: '#991b1b', points: [[132, 444], [132, 344], [188, 344]], bidirectional: true },
-      { id: 'path_ssbuf_aiv1',     layer: 'scalar_sync', pipe: 'SYNC',   label: 'Sync',  from: 'SSBuf',       to: 'AIV1.SCALAR', color: '#991b1b', points: [[158, 461], [174, 461], [174, 428], [188, 428]], bidirectional: true },
-      { id: 'path_ssbuf_aiv2',     layer: 'scalar_sync', pipe: 'SYNC',   label: 'Sync',  from: 'SSBuf',       to: 'AIV2.SCALAR', color: '#991b1b', points: [[132, 478], [132, 664], [188, 664]], bidirectional: true }
+      // Layer 4: Scalar & Sync (kept for schema/test compatibility, hidden by default)
+      { id: 'path_gm_scalar',      layer: 'scalar_sync', pipe: 'SCALAR', label: 'S',     from: 'L2',          to: 'AIC.SCALAR',  color: '#64748b', points: [[234, 226], [736, 226]], bidirectional: true },
+      { id: 'path_aiv1_scalar_ub', layer: 'scalar_sync', pipe: 'SCALAR', label: 'S',     from: 'AIV1.SCALAR', to: 'AIV1.UB',     color: '#64748b', points: [[1010, 98], [1010, 140], [614, 140], [614, 126]], bidirectional: true },
+      { id: 'path_aiv2_scalar_ub', layer: 'scalar_sync', pipe: 'SCALAR', label: 'S',     from: 'AIV2.SCALAR', to: 'AIV2.UB',     color: '#64748b', points: [[1010, 698], [1010, 750], [614, 750], [614, 714]], bidirectional: true },
+      { id: 'path_ssbuf_aic',      layer: 'scalar_sync', pipe: 'SYNC',   label: 'Sync',  from: 'SSBuf',       to: 'AIC.SCALAR',  color: '#991b1b', points: [[1076, 370], [1076, 226], [854, 226]], bidirectional: true },
+      { id: 'path_ssbuf_aiv1',     layer: 'scalar_sync', pipe: 'SYNC',   label: 'Sync',  from: 'SSBuf',       to: 'AIV1.SCALAR', color: '#991b1b', points: [[1076, 370], [1076, 82], [1060, 82]], bidirectional: true },
+      { id: 'path_ssbuf_aiv2',     layer: 'scalar_sync', pipe: 'SYNC',   label: 'Sync',  from: 'SSBuf',       to: 'AIV2.SCALAR', color: '#991b1b', points: [[1076, 406], [1076, 682], [1060, 682]], bidirectional: true }
     ]
   };
 

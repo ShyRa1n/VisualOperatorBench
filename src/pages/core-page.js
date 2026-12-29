@@ -3,6 +3,8 @@
 
   const store = WorkbenchStore.createStore({ pageKind: 'core' });
   const state = store.state;
+  // Disable scalar/SSBuf overlay on Core Workbench for clean datapath-focused view
+  state.coreLayers.scalar_sync = false;
 
   function updatePlayButtons() {
     const btn = document.getElementById('corePlayBtn');
@@ -22,6 +24,22 @@
     coreView.renderFrame();
   }
 
+  function getActiveVerSpan() {
+    const ver = state.coreVer === 'A' ? store.getVerA() : store.getVerB();
+    let maxEnd = 0;
+    for (const ev of (ver?.events || [])) {
+      const end = ev.startUs + ev.durUs;
+      if (end > maxEnd) maxEnd = end;
+    }
+    return Math.max(0.01, maxEnd || ver?.traceSpanUs || state.totalSpan || 1);
+  }
+
+  function fmtSubcoreLabel(sc) {
+    if (sc === 'AIV1') return 'AIV0';
+    if (sc === 'AIV2') return 'AIV1';
+    return sc || '';
+  }
+
   function jumpToNextStall() {
     const ver = state.coreVer === 'A' ? store.getVerA() : store.getVerB();
     const stalls = ver.events.filter(e => e.stallCycles > 0);
@@ -32,7 +50,7 @@
     const next = stalls.find(e => e.startUs > state.playhead + 1e-3) || stalls[0];
     state.playhead = next.startUs + next.durUs * 0.15;
     state.selectedEvent = { track: state.coreVer, ev: next };
-    store.toast(`已跳转至阻塞点: ${next.subcore}·${next.opcode} (${next.stallCycles} cyc)`);
+    store.toast(`已跳转至阻塞点: ${fmtSubcoreLabel(next.subcore)}·${next.opcode} (${next.stallCycles} cyc)`);
     coreView.renderFrame();
   }
 
@@ -117,11 +135,15 @@
     };
     document.getElementById('coreStepFwdBtn').onclick = () => {
       const f = store.getVerB().freqGhz || 1.65;
-      state.playhead = Math.min(state.totalSpan, state.playhead + 50 / (f * 1000));
+      state.playhead = Math.min(getActiveVerSpan(), state.playhead + 50 / (f * 1000));
       coreView.renderFrame();
     };
     document.getElementById('coreNextStallBtn').onclick = jumpToNextStall;
-    document.getElementById('coreSpeedSelect').onchange = (e) => { state.speed = Number(e.target.value); };
+    const speedSel = document.getElementById('coreSpeedSelect');
+    if (speedSel) {
+      state.speed = Number(speedSel.value) || 0.25;
+      speedSel.onchange = (e) => { state.speed = Number(e.target.value); };
+    }
 
     document.getElementById('openMapperBtn').onclick = () => mapperModal.open();
     document.getElementById('importBtn').onclick = () => document.getElementById('importInput').click();
@@ -141,16 +163,23 @@
     window.addEventListener('resize', () => coreView.renderFrame());
   }
 
-  // Zero-jitter 60fps Canvas-only animation loop
+  // Zero-jitter 60fps Canvas-only animation loop with event-density-aware slow-motion pacing
   let lastTs = performance.now();
   function tick(now) {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
-    state.animPhase += dt * 1.4;
+    const speedNorm = Math.max(0.02, Number(state.speed || 0.25));
+    // Keep visual pulses calm at ultra-slow speeds so micro-steps are easy to inspect
+    state.animPhase += dt * (0.35 + 0.85 * Math.min(1.5, speedNorm));
     if (state.playing) {
-      const span = Math.max(1, state.totalSpan);
-      state.playhead += dt * (span / 14) * state.speed;
-      if (state.playhead > state.totalSpan) state.playhead = 0;
+      const ver = state.coreVer === 'A' ? store.getVerA() : store.getVerB();
+      const evCount = Math.max(1, (ver && ver.events ? ver.events.length : 20));
+      const span = getActiveVerSpan();
+      // Base 1x duration scales with instruction count (~36s for small traces, ~240s for 400+ event traces)
+      // and loops cleanly at the active version's actual last event (no empty trailing air).
+      const baseDurationSec = Math.max(36, Math.min(240, evCount * 0.65));
+      state.playhead += dt * (span / baseDurationSec) * speedNorm;
+      if (state.playhead > span) state.playhead = 0;
     }
     coreView.renderFrame();
     requestAnimationFrame(tick);
