@@ -32,7 +32,7 @@
   --shadow-md: 0 4px 20px rgba(60, 64, 67, .14), 0 1px 4px rgba(60, 64, 67, .08);
   --font: "Segoe UI Variable Text", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "DengXian", "STXihei", "Microsoft YaHei UI", sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "HarmonyOS Sans SC", "PingFang SC", "DengXian", "Microsoft YaHei UI", sans-serif;
-  --font-mono: "Cascadia Mono", "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "Cascadia Mono", "Cascadia Code", "JetBrains Mono", "Consolas", "PingFang SC", "Microsoft YaHei UI", ui-monospace, SFMono-Regular, monospace;
   --rail-width: clamp(310px, 24vw, 390px);
   --gutter: clamp(18px, 2.4vw, 36px);
 }

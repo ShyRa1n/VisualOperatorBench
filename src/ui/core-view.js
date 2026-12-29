@@ -4,6 +4,8 @@
   'use strict';
 
   const LANES = PipelineIR.LANES;
+  const FONT_UI = '"Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+  const FONT_MONO = '"Cascadia Mono", "Consolas", "PingFang SC", "Microsoft YaHei UI", monospace';
   const ROLE_COLORS = PipelineIR.TENSOR_ROLE_COLORS;
 
   function escHtml(s) {
@@ -266,7 +268,7 @@
         drawRoundRect(ctx, x, y, bw, bh, 12);
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = scBox.accent;
-        ctx.font = '700 13px "Segoe UI Variable Text", sans-serif';
+        ctx.font = `700 13px ${FONT_UI}`;
         ctx.textAlign = 'center';
         ctx.fillText(scBox.label, x + bw / 2, y + 18);
         ctx.restore();
@@ -323,7 +325,7 @@
           });
         } else if (isPinned || p.layer !== 'cross_core_fusion') {
           ctx.save();
-          ctx.font = '600 9px "Cascadia Mono", monospace';
+          ctx.font = `600 9.5px ${FONT_MONO}`;
           ctx.textAlign = 'center';
           const tw = ctx.measureText(p.label).width + 8;
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -381,7 +383,7 @@
           ctx.fill();
           if (bh >= 100) {
             ctx.fillStyle = '#ffffff';
-            ctx.font = '700 9px "Cascadia Mono", monospace';
+            ctx.font = `700 9.5px ${FONT_UI}`;
             ctx.textAlign = 'center';
             ctx.fillText(`水位 ${occ}%`, x + bw / 2, by + 10);
           }
@@ -393,7 +395,7 @@
             const rLbl = [topRes.tensorName, sz, topRes.bankGroup].filter(Boolean).join(' · ');
             const rs = roleStyle(topRes.tensorRole);
             ctx.save();
-            ctx.font = '700 9.5px "Segoe UI Variable Text", sans-serif';
+            ctx.font = `700 10px ${FONT_UI}`;
             const pw = Math.min(bw - 12, ctx.measureText(rLbl).width + 12);
             const px = x + (bw - pw) / 2;
             const py = bh >= 100 ? y + bh - 38 : y + 4;
@@ -421,12 +423,12 @@
 
         ctx.fillStyle = st.text;
         ctx.textAlign = 'center';
-        ctx.font = '700 12.5px "Segoe UI Variable Text", sans-serif';
+        ctx.font = `700 12.5px ${FONT_UI}`;
         const cy = u.id === 'OUT' ? (vy + vh / 2) : (y + (bh >= 50 ? bh * 0.38 : bh * 0.50));
         ctx.fillText(u.label, x + bw / 2, cy);
 
         if (u.sublabel && bh >= 34) {
-          ctx.font = '500 9.5px "Cascadia Mono", monospace';
+          ctx.font = `500 10px ${FONT_MONO}`;
           ctx.globalAlpha = u.kind === 'sync' ? 0.9 : 0.78;
           const subTxt = isLive && activeEv.tensorName && bh >= 48
             ? `${activeEv.opcode} · ${activeEv.tensorName}`
@@ -441,7 +443,7 @@
           drawRoundRect(ctx, x + bw - 54, y + 4, 50, 16, 4);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
-          ctx.font = '700 9px "Segoe UI Variable Text", sans-serif';
+          ctx.font = `700 9.5px ${FONT_UI}`;
           ctx.fillText('WAIT 阻塞', x + bw - 29, y + 15);
           ctx.restore();
         }
@@ -452,7 +454,7 @@
       // Draw Floating Tensor Identity Capsules cleanly on top layer
       for (const lbl of activePacketLabels) {
         ctx.save();
-        ctx.font = '700 10px "Segoe UI Variable Text", sans-serif';
+        ctx.font = `700 10.5px ${FONT_UI}`;
         const fullText = `${lbl.text} [${lbl.slot}]`;
         const tw = ctx.measureText(fullText).width + 12;
         const bx = Math.max(8, Math.min(profile.canvas.width - tw - 8, lbl.x - tw / 2));

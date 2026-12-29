@@ -5,6 +5,8 @@
 
   const LANES = PipelineIR.LANES;
   const ARCH = ArchProfiles.SIMPLIFIED_DATAFLOW;
+  const FONT_UI = '"Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+  const FONT_MONO = '"Cascadia Mono", "Consolas", "PingFang SC", "Microsoft YaHei UI", monospace';
   const TOP_PAD = 4, ROW_H = 26, GROUP_GAP = 6, BOT_PAD = 4;
   const LANE_Y = LANES.map((_, i) => TOP_PAD + i * ROW_H + (i >= 6 ? GROUP_GAP : 0) + (i >= 10 ? GROUP_GAP : 0));
   const TRACK_H = LANE_Y[LANES.length - 1] + ROW_H + BOT_PAD;
@@ -912,7 +914,7 @@
         ctx.fillStyle = scBox.accent;
         ctx.beginPath(); ctx.arc(x + 12, y + 13, 3.2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#202124';
-        ctx.font = '600 10.5px "Google Sans", "Segoe UI Variable Text", sans-serif';
+        ctx.font = `600 11px ${FONT_UI}`;
         ctx.textAlign = 'left';
         ctx.fillText(scBox.label, x + 21, y + 16.5);
         ctx.restore();
@@ -977,7 +979,7 @@
           const lx = edge.labelPos ? edge.labelPos[0] : samplePolyline(edge.points, 0.5).x;
           const ly = edge.labelPos ? edge.labelPos[1] : samplePolyline(edge.points, 0.5).y;
           ctx.globalAlpha = 1;
-          ctx.font = (isLive ? '700 ' : '600 ') + '8.5px "Roboto Mono", monospace';
+          ctx.font = `${isLive ? '700' : '600'} 9.5px ${FONT_MONO}`;
           ctx.textAlign = 'center';
           const txt = edge.label;
           const tw = ctx.measureText(txt).width + 8;
@@ -1056,18 +1058,18 @@
 
         ctx.fillStyle = highlighted ? (pal.liveFg || pal.fg) : pal.fg;
         ctx.textAlign = 'center';
-        ctx.font = (nh < 28 ? '600 9.5px' : '700 10.5px') + ' "Google Sans", "Segoe UI Variable Text", sans-serif';
+        ctx.font = `${nh < 28 ? '600 10px' : '700 11px'} ${FONT_UI}`;
         const cy = node.id === 'GM' ? y + nh / 2 - 4 : (y + (nh >= 68 ? nh * 0.37 : (nh >= 34 ? nh * 0.44 : nh * 0.62)));
         ctx.fillText(node.label, x + nw / 2, cy);
 
         if (node.sub && nh >= 34) {
-          ctx.fillStyle = node.kind === 'sync' ? 'rgba(255,255,255,0.9)' : '#5f6368';
-          ctx.font = '500 8.2px "Roboto Mono", monospace';
-          ctx.fillText(node.sub, x + nw / 2, cy + 12, nw - 10);
+          ctx.fillStyle = node.kind === 'sync' ? 'rgba(255,255,255,0.92)' : '#5f6368';
+          ctx.font = `400 9px ${FONT_UI}`;
+          ctx.fillText(node.sub, x + nw / 2, cy + 12.5, nw - 10);
         }
         if (nh >= 68 && node.id !== 'GM') {
           ctx.fillStyle = pal.accent;
-          ctx.font = '700 10px "Roboto Mono", monospace';
+          ctx.font = `700 10.5px ${FONT_MONO}`;
           ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, cy + 27);
         }
 
@@ -1078,7 +1080,7 @@
         ctx.fillStyle = 'rgba(248, 249, 250, 0.72)';
         ctx.fillRect(0, 0, ARCH.width, ARCH.height);
         ctx.fillStyle = '#5f6368';
-        ctx.font = '600 15px "Google Sans", sans-serif';
+        ctx.font = `600 15px ${FONT_UI}`;
         ctx.textAlign = 'center';
         ctx.fillText(`Core #${pVer.selectedCoreId} 当前空闲（未分配指令）`, ARCH.width / 2, ARCH.height / 2);
       }
@@ -1103,7 +1105,7 @@
 
       ctx.strokeStyle = '#dadce0';
       ctx.fillStyle = '#5f6368';
-      ctx.font = '10px "Roboto Mono", monospace';
+      ctx.font = `500 10.5px ${FONT_MONO}`;
       ctx.textAlign = 'center';
 
       const first = Math.ceil(viewStart / step) * step;
@@ -1182,7 +1184,7 @@
 
       if (pVer.isCoreIdle) {
         ctx.fillStyle = '#80868b';
-        ctx.font = '500 13px "Google Sans", sans-serif';
+        ctx.font = `500 13px ${FONT_UI}`;
         ctx.textAlign = 'center';
         ctx.fillText(`Core #${pVer.selectedCoreId} 当前空闲，无执行指令（点击顶部蓝色/红色活跃核查看流水）`, w / 2, h / 2);
         return;
@@ -1246,7 +1248,7 @@
         if (bw >= 38) {
           ctx.globalAlpha = isDim ? 0.35 : 1;
           ctx.fillStyle = '#ffffff';
-          ctx.font = '600 9.5px "Roboto Mono", monospace';
+          ctx.font = `600 10px ${FONT_MONO}`;
           ctx.textAlign = 'left';
           const lbl = ev.opcode.length * 6 < bw - 6 ? ev.opcode : lane.short;
           ctx.fillText(lbl, x1 + 4, y + bh - 4);
