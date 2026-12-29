@@ -7,14 +7,14 @@
 <link rel="stylesheet" href="styles/style.css">
 <link rel="stylesheet" href="styles/board.css">
 <link rel="stylesheet" href="styles/heat.css">
-<link rel="stylesheet" href="styles/workbench.css?v=20261228a">
+<link rel="stylesheet" href="styles/workbench.css?v=20261229a">
 <link rel="stylesheet" href="styles/rsi-overlay.css">
 <script>window.VOB_STATIC=true;</script>
 </head>
 <body data-density="relaxed" data-mode="overview">
 <header class="topbar"><div class="topbarLeft"><button id="brandHome" class="brand" type="button" title="返回总览"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>昇腾算子性能工作台</button>
 <span id="crumbOp"></span></div>
-<div class="headerTools"><label class="profilePicker">设备<select id="profileSelect" aria-label="设备"></select></label><button class="btn" type="button" id="profileInfo" aria-haspopup="dialog">查看参数</button><span class="badge bg-blue-lt" id="profileBadge"></span><span id="engine"></span><a class="btn" href="npu-workbench.html" id="workbenchLink">硬件流水工作台</a><button class="btn" id="switch">算子详情 →</button></div></header>
+<div class="headerTools"><label class="profilePicker">设备<select id="profileSelect" aria-label="设备"></select></label><button class="btn" type="button" id="profileInfo" aria-haspopup="dialog">查看参数</button><span class="badge bg-blue-lt" id="profileBadge"></span><span id="engine"></span><a class="btn" href="pipeline-workbench.html" id="workbenchLink">指令流水</a><a class="btn" href="core-workbench.html" id="coreWorkbenchLink">核内流水</a><button class="btn" id="switch">算子详情 →</button></div></header>
 <dialog id="profileDialog" aria-labelledby="profileTitle">
  <form method="dialog" class="heading"><h2 id="profileTitle">设备参数</h2><button class="btn">关闭</button></form>
  <p id="profileNote"></p>
@@ -87,6 +87,7 @@
 <main id="main">
 <div class="heading"><h1 id="opname"></h1><span id="count"></span>
 <label id="shapeSampling" hidden>Shape <select class="ctrl" id="shapeStep" aria-label="Shape 采样"><option value="aligned">对齐 · M 每 8，B 取 2 的幂</option><option value="all" selected>全部</option></select></label>
+<button class="btn btn-primary" id="openHardwareWorkbench" type="button" title="携带当前算子实测与硬件 PMU 上下文进入指令流水与核内工作台">进入硬件工作台 ↗</button>
 <button class="btn" id="reset">重置筛选</button></div>
 <div id="a5Controls" class="surface inputs" hidden>
  <div id="a5Desc"></div><div id="a5Links" class="hm-line" hidden></div>

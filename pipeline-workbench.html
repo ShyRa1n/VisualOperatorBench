@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>昇腾算子性能工作台 · 指令流水 (Pipeline)</title>
+<link rel="stylesheet" href="styles/style.css" />
+<link rel="stylesheet" href="styles/workbench-common.css" />
+<link rel="stylesheet" href="styles/pipeline-workbench.css" />
+</head>
+<body>
+<header class="vob-topbar">
+  <div class="vob-topbar-left">
+    <a class="vob-brand" href="index.html" title="返回理论达成率总览">
+      <span class="vob-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>昇腾算子性能工作台</span>
+    </a>
+    <div class="vob-crumb">
+      <span class="vob-crumb-sep">/</span>
+      <strong>指令流水工作台</strong>
+    </div>
+    <span class="vob-hw-badge"><span class="dot"></span><span id="hwSubtitle">Ascend 950DT · 1 AIC + 2 AIV</span></span>
+  </div>
+  <div class="vob-topbar-right">
+    <nav class="page-nav-tabs" aria-label="独立硬件工作台切换">
+      <a href="pipeline-workbench.html" class="active" aria-current="page">指令流水 (Pipeline)</a>
+      <button id="navToCoreBtn" type="button" title="携带当前数据集与时间游标切换到独立核内流水页面">核内流水 (Core) ↗</button>
+    </nav>
+    <button class="vob-nav-btn accent" id="openMapperBtn" type="button">✦ IR / Ascend C 映射器</button>
+    <a class="vob-nav-btn" href="index.html">← 总览</a>
+    <a class="vob-nav-btn" id="backToOpDetail" href="index.html#ops">算子详情</a>
+  </div>
+</header>
+
+<div class="app">
+  <section id="caseContextBanner" class="context-banner" hidden>
+    <div class="ctx-left">
+      <span class="pill info">算子详情下钻</span>
+      <strong id="ctxTitle">—</strong>
+      <span id="ctxMeta" class="mono"></span>
+    </div>
+    <button id="ctxClearBtn" class="btn-mini" type="button">关闭</button>
+  </section>
+
+  <!-- Global Command Bar -->
+  <section class="wb-cmdbar" aria-label="指令流水配置">
+    <div class="ctl op">
+      <label for="opSelect">算子 / 实测用例</label>
+      <select id="opSelect"></select>
+    </div>
+    <div class="ctl">
+      <label for="verASelect">版本 A (基线)</label>
+      <select id="verASelect"></select>
+    </div>
+    <button class="swap-btn" id="swapBtn" title="交换对比版本 (A ↔ B)">⇄</button>
+    <div class="ctl">
+      <label for="verBSelect">版本 B (当前 / 优化)</label>
+      <select id="verBSelect"></select>
+    </div>
+    <div class="sep-v"></div>
+    <div class="ctl compact">
+      <label for="coreSelect">硬件核数</label>
+      <select id="coreSelect">
+        <option value="32" selected>32 核</option>
+        <option value="28">28 核</option>
+      </select>
+    </div>
+    <div class="ctl compact">
+      <label for="unitSelect">时间单位</label>
+      <select id="unitSelect">
+        <option value="us" selected>μs</option>
+        <option value="cycle">cycle (1.65G)</option>
+      </select>
+    </div>
+    <div class="spacer"></div>
+    <div class="topbar-actions">
+      <button id="importBtn" type="button" title="直接导入 msOpProf trace.json / Pipeline IR / CSV / ASM">导入指令流水</button>
+      <input type="file" id="importInput" accept=".json,.jsonl,.csv,.txt,.asm" hidden />
+      <button id="resetBtn" type="button">重置视图</button>
+    </div>
+  </section>
+
+  <div id="pipeRangeBanner" class="range-banner" hidden>
+    <span id="pipeRangeText">局部窗口统计</span>
+    <button id="pipeClearRangeBtn" class="btn-mini" type="button">恢复全局统计</button>
+  </div>
+
+  <!-- TOP: Multi-Core Overview (4 Cards) -->
+  <section class="pipe-overview-grid" aria-label="多核总览">
+    <article class="card ov-card">
+      <div class="card-head compact">
+        <h2>1. Cycles 数 · 负载均衡</h2>
+        <div class="seg" id="pipeVerSeg" title="切换总览统计版本">
+          <button data-v="B" class="active">版本 B</button>
+          <button data-v="A">版本 A</button>
+        </div>
+      </div>
+      <div class="ov-body">
+        <div id="ovCyclesSummary"></div>
+        <div class="ov-chart-wrap"><canvas id="ovCyclesCanvas"></canvas></div>
+      </div>
+    </article>
+
+    <article class="card ov-card">
+      <div class="card-head compact">
+        <h2>2. C / V 负载占比</h2>
+        <span class="pill muted">1 AIC : 2 AIV</span>
+      </div>
+      <div class="ov-body" id="ovCvBody"></div>
+    </article>
+
+    <article class="card ov-card">
+      <div class="card-head compact">
+        <h2>3. 组件耗时拆解</h2>
+        <span class="pill muted">搬运 vs 计算</span>
+      </div>
+      <div class="ov-body" id="ovCompBody"></div>
+    </article>
+
+    <article class="card ov-card">
+      <div class="card-head compact">
+        <h2>4. Bound 判定</h2>
+        <span class="pill muted">计算 / 搬运</span>
+      </div>
+      <div class="ov-body" id="ovBoundBody"></div>
+    </article>
+  </section>
+
+  <!-- BOTTOM SPLIT: Left Simplified Intra-Core Dataflow (Single OR Dual A/B) + Right 14-Lane Timeline -->
+  <section class="pipe-main-split">
+    <aside class="card pipe-simple-card">
+      <div class="card-head">
+        <h2>简化核内数据流</h2>
+        <button class="arch-jump-btn" id="jumpToCoreFromSimple" type="button">核内细节 ↗</button>
+      </div>
+      <div class="pipe-simple-body">
+        <div id="pipeSimpleDelta" class="pipe-simple-delta" hidden></div>
+        <div id="pipeSimpleStack" class="pipe-simple-stack">
+          <div id="pipeSimpleSlotA" class="pipe-simple-slot" hidden>
+            <div class="pipe-simple-slot-head">
+              <span class="track-badge a" id="pipeSimpleBadgeA">版本 A</span>
+              <span class="slot-meta" id="pipeSimpleMetaA">—</span>
+            </div>
+            <div class="pipe-simple-canvas-box"><canvas id="pipeSimpleCanvasA"></canvas></div>
+          </div>
+          <div id="pipeSimpleSlotB" class="pipe-simple-slot">
+            <div class="pipe-simple-slot-head">
+              <span class="track-badge b" id="pipeSimpleBadgeB">版本 B</span>
+              <span class="slot-meta" id="pipeSimpleMetaB">—</span>
+            </div>
+            <div class="pipe-simple-canvas-box"><canvas id="pipeSimpleCanvasB"></canvas></div>
+          </div>
+        </div>
+        <div class="pipe-simple-foot">
+          <div id="pipeSimpleChips" class="live-chip-row"></div>
+          <span class="hint-line">A/B 对照模式下左右同步双数据流对比 · 点击模块聚焦右侧对应泳道</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="card pipe-timeline-card">
+      <div class="card-head">
+        <h2>
+          指令流水泳道
+          <span class="pill info" id="pipeWindowBadge">0.00 — 66.00 μs</span>
+        </h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="seg" id="pipeCompareSeg" title="切换单版本或 A/B 双版本同步对照">
+            <button data-cmp="0" class="active">单版本聚焦</button>
+            <button data-cmp="1">A/B 对照</button>
+          </div>
+          <div class="seg" id="ratioModeSeg" title="切换右侧统计列">
+            <button data-mode="util" class="active">使用占比 %</button>
+            <button data-mode="wait">等待比 %</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pipe-toolbar">
+        <div class="ctrl-group">
+          <button id="playBtn" class="primary" style="min-width:82px">▶ 播放</button>
+          <button id="homeBtn" class="icon" title="回到起点">⏮</button>
+          <button id="prevEvtBtn" class="icon" title="上一事件 (←)">◀</button>
+          <button id="nextEvtBtn" class="icon" title="下一事件 (→)">▶</button>
+          <select id="speedSelect" title="播放倍速">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+          <div class="playhead-readout" id="pipePlayheadReadout">t = 0.00 μs</div>
+        </div>
+        <div class="sep-v" style="height:22px"></div>
+        <div class="ctrl-group">
+          <button id="zoomOutBtn" class="icon" title="缩小">−</button>
+          <input id="zoomSlider" class="zoom-slider" type="range" min="0" max="1000" value="0" aria-label="缩放滑块" />
+          <button id="zoomInBtn" class="icon" title="放大">+</button>
+          <span class="zoom-readout" id="pipeZoomReadout">1.0×</span>
+          <button id="pipeRangeModeBtn" title="拖拽框选局部时间窗以重算顶部 4 项指标 (或 Shift+拖拽)">框选重算</button>
+          <button id="fitBtn" title="适应全部时间窗口">适应</button>
+        </div>
+      </div>
+
+      <div class="minimap-row">
+        <div class="minimap-label">全局缩略</div>
+        <div class="minimap-wrap" id="pipeMinimapWrap">
+          <canvas id="pipeMinimapCanvas"></canvas>
+          <div class="minimap-viewport" id="pipeMinimapViewport"></div>
+        </div>
+        <div class="minimap-meta"><span id="pipeMinimapSpan">100%</span></div>
+      </div>
+
+      <div class="ruler-row">
+        <div class="ruler-left">子核 / 流水单元</div>
+        <div class="ruler-canvas-wrap"><canvas id="pipeRulerCanvas"></canvas></div>
+        <div class="ruler-right">占比</div>
+      </div>
+
+      <div class="track-block" id="pipeTrackBlockA" hidden>
+        <div class="track-banner">
+          <span class="track-badge a" id="pipeBadgeA">版本 A</span>
+          <div class="t-stats" id="pipeStatsA"></div>
+        </div>
+        <div class="track-grid">
+          <div class="lane-labels" id="pipeLabelsA"></div>
+          <div class="lane-canvas-wrap" id="pipeWrapA"><canvas id="pipeCanvasA"></canvas></div>
+          <div class="lane-ratios" id="pipeRatiosA"></div>
+        </div>
+      </div>
+
+      <div class="track-block" id="pipeTrackBlockB">
+        <div class="track-banner">
+          <span class="track-badge b" id="pipeBadgeB">版本 B</span>
+          <div class="t-stats" id="pipeStatsB"></div>
+        </div>
+        <div class="track-grid">
+          <div class="lane-labels" id="pipeLabelsB"></div>
+          <div class="lane-canvas-wrap" id="pipeWrapB"><canvas id="pipeCanvasB"></canvas></div>
+          <div class="lane-ratios" id="pipeRatiosB"></div>
+        </div>
+      </div>
+
+      <div class="pipe-footer">
+        <span id="pipeSelectedInfo">点击任意指令查看依赖；Shift+拖拽可框选局部区间重算顶部指标</span>
+        <button id="inspectInCoreBtn" class="arch-jump-btn" type="button">在核内流水页回放此指令 ↗</button>
+      </div>
+    </section>
+  </section>
+</div>
+
+<!-- Shared IR / Ascend C Mapper Dialog -->
+<dialog id="mapperDialog" class="mapper-dialog" aria-labelledby="mapperTitle">
+  <div class="mapper-head">
+    <div>
+      <h2 id="mapperTitle">Pipeline IR / Ascend C 算子无关映射器</h2>
+      <p>支持直接粘贴标准 Pipeline IR JSON、msOpProf trace.json，或任意 Ascend C 代码 + 指令流（可带 tensor / bytes / bg 元数据）。</p>
+    </div>
+    <button id="mapCloseBtn" class="icon" type="button" aria-label="关闭">✕</button>
+  </div>
+  <div class="mapper-body">
+    <div class="mapper-top-row">
+      <label>算子名称<input id="mapOpName" type="text" placeholder="例如 MatMulV3 / FlashAttn" /></label>
+      <label>Shape / 精度<input id="mapShape" type="text" placeholder="例如 M=3930, K=5120, N=5120 · BF16" /></label>
+      <div class="mapper-presets">
+        <span>示例模板：</span>
+        <button type="button" data-preset="matmul_v3">MatMulV3 (Cube)</button>
+        <button type="button" data-preset="flash_fusion">FlashAttn (AIC+2AIV融合)</button>
+        <button type="button" data-preset="rmsnorm_vector">RMSNorm (双AIV向量)</button>
+      </div>
+    </div>
+    <div class="mapper-editors">
+      <div class="mapper-col">
+        <div class="mapper-col-head">
+          <strong>1. Ascend C 算子源码（可选）</strong>
+          <label class="file-btn">上传 .cpp <input id="mapCodeFile" type="file" accept=".cpp,.h,.c,.txt" hidden /></label>
+        </div>
+        <textarea id="mapCodeInput" spellcheck="false"></textarea>
+      </div>
+      <div class="mapper-col">
+        <div class="mapper-col-head">
+          <strong>2. 指令流水 / Pipeline IR / msOpProf Trace</strong>
+          <label class="file-btn">上传 Trace <input id="mapTraceFile" type="file" accept=".json,.jsonl,.csv,.txt,.asm" hidden /></label>
+        </div>
+        <textarea id="mapTraceInput" spellcheck="false"></textarea>
+      </div>
+    </div>
+    <div class="mapper-preview">
+      <div class="mapper-col-head">
+        <strong>3. 映射层实时语义识别预览</strong>
+        <span id="mapPreviewStats" class="mono"></span>
+      </div>
+      <div class="mapper-preview-scroll">
+        <table>
+          <thead><tr><th>行号</th><th>识别 Pipe</th><th>硬件通路 Path</th><th>语义说明</th><th>源码片段</th></tr></thead>
+          <tbody id="mapPreviewBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="mapper-foot">
+    <button id="mapCancelBtn" type="button">取消</button>
+    <button id="mapTranslateBtn" class="primary" type="button">✦ 翻译并载入指令流水</button>
+  </div>
+</dialog>
+
+<div class="tooltip" id="tooltip"></div>
+
+<section class="drawer" id="drawer" aria-label="上板实测与 PR #3 数据汇总">
+  <div class="drawer-handle" id="drawerHandle">
+    <div class="drawer-pill"></div>
+    <h3>实测数据与 PR #3 MatMulV3 证据汇总</h3>
+    <div class="drawer-badges">
+      <span class="pill good">MiniMax 实测</span>
+      <span class="pill info">SparseFlashMlaVllm</span>
+      <span class="pill warn" id="rsiBadge">PR #3 MatMulV3</span>
+    </div>
+    <div class="drawer-right">
+      <span>点击展开实测表 · 点击行载入对应流水</span>
+      <span class="drawer-chev">⌃</span>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-toolbar">
+      <div class="seg" id="drawerTabSeg">
+        <button data-tab="all" class="active">全部</button>
+        <button data-tab="rsi-matmul">PR #3 MatMulV3 实测</button>
+        <button data-tab="real-minimax">MiniMax M3-Flash</button>
+        <button data-tab="real-sparse">SparseFlashMlaVllm</button>
+        <button data-tab="sample-rsi">RSI 迭代</button>
+      </div>
+      <input type="search" class="drawer-search" id="drawerSearch" placeholder="搜索模型 / Shape / Record ID / Kernel..." />
+      <div class="drawer-kpis" id="drawerKpis"></div>
+    </div>
+    <div class="table-wrap">
+      <table class="ob" id="onboardTable">
+        <thead>
+          <tr>
+            <th data-col="sourceLabel">数据来源</th>
+            <th data-col="model">模型 / 算子</th>
+            <th data-col="version">版本 / 场景</th>
+            <th data-col="shape">Shape / Provenance</th>
+            <th data-col="dtype">精度</th>
+            <th data-col="measuredUs" class="num">实测耗时 (μs)</th>
+            <th data-col="theoreticalUs" class="num">基准 / 理论 (μs)</th>
+            <th data-col="achievementPct" class="num">达成率 / 增益</th>
+            <th data-col="mfuPct" class="num">MFU</th>
+            <th data-col="mbuPct" class="num">MBU</th>
+            <th data-col="blockNum" class="num">核数</th>
+            <th data-col="kernel">Kernel / 备注</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="onboardTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script src="data/npu-workbench-data.js"></script>
+<script src="src/core/arch-profiles.js"></script>
+<script src="src/core/pipeline-ir.js"></script>
+<script src="src/core/ascendc-mapper.js"></script>
+<script src="src/app/workbench-store.js"></script>
+<script src="src/ui/workbench-drawer.js"></script>
+<script src="src/ui/mapper-modal.js"></script>
+<script src="src/ui/pipeline-view.js"></script>
+<script src="src/pages/pipeline-page.js"></script>
+</body>
+</html>

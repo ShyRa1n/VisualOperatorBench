@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>昇腾算子性能工作台 · 核内微架构流水 (Core)</title>
+<link rel="stylesheet" href="styles/style.css" />
+<link rel="stylesheet" href="styles/workbench-common.css" />
+<link rel="stylesheet" href="styles/core-workbench.css" />
+</head>
+<body>
+<header class="vob-topbar">
+  <div class="vob-topbar-left">
+    <a class="vob-brand" href="index.html" title="返回理论达成率总览">
+      <span class="vob-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>昇腾算子性能工作台</span>
+    </a>
+    <div class="vob-crumb">
+      <span class="vob-crumb-sep">/</span>
+      <strong>核内微架构流水</strong>
+    </div>
+    <span class="vob-hw-badge"><span class="dot"></span><span id="hwSubtitle">Ascend 950DT · 1 AIC + 2 AIV 融合直通架构</span></span>
+  </div>
+  <div class="vob-topbar-right">
+    <nav class="page-nav-tabs" aria-label="独立硬件工作台切换">
+      <button id="navToPipelineBtn" type="button" title="携带当前数据集与时间游标返回独立指令流水页面">← 指令流水 (Pipeline)</button>
+      <a href="core-workbench.html" class="active" aria-current="page">核内流水 (Core)</a>
+    </nav>
+    <button class="vob-nav-btn accent" id="openMapperBtn" type="button">✦ IR / Ascend C 映射器</button>
+    <a class="vob-nav-btn" href="index.html">← 总览</a>
+    <a class="vob-nav-btn" id="backToOpDetail" href="index.html#ops">算子详情</a>
+  </div>
+</header>
+
+<div class="app">
+  <section id="caseContextBanner" class="context-banner" hidden>
+    <div class="ctx-left">
+      <span class="pill info">算子上下文</span>
+      <strong id="ctxTitle">—</strong>
+      <span id="ctxMeta" class="mono"></span>
+    </div>
+    <button id="ctxClearBtn" class="btn-mini" type="button">关闭</button>
+  </section>
+
+  <!-- Global Command Bar -->
+  <section class="wb-cmdbar" aria-label="核内微架构配置">
+    <div class="ctl op">
+      <label for="opSelect">算子 / 实测用例</label>
+      <select id="opSelect"></select>
+    </div>
+    <div class="ctl">
+      <label for="verASelect">版本 A (基线)</label>
+      <select id="verASelect"></select>
+    </div>
+    <button class="swap-btn" id="swapBtn" title="交换对比版本 (A ↔ B)">⇄</button>
+    <div class="ctl">
+      <label for="verBSelect">版本 B (当前 / 优化)</label>
+      <select id="verBSelect"></select>
+    </div>
+    <div class="sep-v"></div>
+    <div class="ctl compact">
+      <label for="unitSelect">时间单位</label>
+      <select id="unitSelect">
+        <option value="us" selected>μs</option>
+        <option value="cycle">cycle (1.65G)</option>
+      </select>
+    </div>
+    <div class="spacer"></div>
+    <div class="topbar-actions">
+      <button id="importBtn" type="button" title="直接导入 msOpProf trace.json / Pipeline IR / CSV / ASM">导入指令流水</button>
+      <input type="file" id="importInput" accept=".json,.jsonl,.csv,.txt,.asm" hidden />
+      <button id="resetBtn" type="button">重置视图</button>
+    </div>
+  </section>
+
+  <!-- Core Microarchitecture Workspace -->
+  <section class="card core-stage-card">
+    <div class="card-head core-head-bar">
+      <div class="core-head-left">
+        <h2>核内微架构与数据流动画</h2>
+        <span class="pill info">AICORE · 1 AIC + 2 AIV 直通拓扑</span>
+      </div>
+      <div class="core-head-controls">
+        <div class="layer-toggles" id="coreLayerToggles" role="group" aria-label="微架构图层开关">
+          <label class="layer-chip active"><input type="checkbox" data-layer="gm_io" checked />GM 访存</label>
+          <label class="layer-chip active"><input type="checkbox" data-layer="intra_compute" checked />核内计算</label>
+          <label class="layer-chip active"><input type="checkbox" data-layer="cross_core_fusion" checked />跨核直连(FixP→UB/L1)</label>
+          <label class="layer-chip active"><input type="checkbox" data-layer="scalar_sync" checked />标量与 SSBuf</label>
+        </div>
+        <div class="seg" id="coreModeSeg" title="视角聚焦模式">
+          <button data-mode="full" class="active">1 AIC + 2 AIV</button>
+          <button data-mode="aic">仅 AIC</button>
+          <button data-mode="aiv">仅 AIV</button>
+        </div>
+        <div class="seg" id="coreVerSeg" title="切换版本">
+          <button data-v="B" class="active">版本 B</button>
+          <button data-v="A">版本 A</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="core-workspace-grid">
+      <!-- Left: Source & Real Instructions -->
+      <aside class="core-code-col">
+        <div class="core-subpane">
+          <div class="pane-head">
+            <strong id="coreSrcFile">kernel.cpp</strong>
+            <span id="coreSrcBadge" class="mono">空闲</span>
+          </div>
+          <div class="code-scroll" id="coreSrcScroll"></div>
+        </div>
+        <div class="core-subpane">
+          <div class="pane-head">
+            <strong id="coreIsaFile">instructions.isa</strong>
+            <span id="coreIsaBadge" class="mono">—</span>
+          </div>
+          <div class="code-scroll" id="coreIsaScroll"></div>
+        </div>
+      </aside>
+
+      <!-- Center: Interactive AICORE Canvas with Tensor Identity, Data Volume & BankGroup -->
+      <main class="core-arch-col">
+        <div class="core-arch-legend">
+          <span><i style="background:#e8f0fe;border:1px solid #1a73e8"></i>输入 A / Q</span>
+          <span><i style="background:#e4f7fb;border:1px solid #129eaf"></i>权重 B / KV</span>
+          <span><i style="background:#feefe3;border:1px solid #e8710a"></i>累加 L0C</span>
+          <span><i style="background:#f3e8fd;border:1px solid #9334e6"></i>中间态 (UB/SFU)</span>
+          <span><i style="background:#e6f4ea;border:1px solid #1e8e3e"></i>输出 Out</span>
+          <span><i style="background:#fef7e0;border:1px solid #f9ab00"></i>BankGroup (有则标出)</span>
+        </div>
+        <div class="core-arch-canvas-box">
+          <canvas id="coreArchCanvas"></canvas>
+        </div>
+      </main>
+
+      <!-- Right: Cycle & Data Payload Telemetry Monitor -->
+      <aside class="core-mon-col">
+        <div class="mon-section">
+          <div class="mon-title">当前时钟拍</div>
+          <div id="coreCycleReadout" class="mon-clock mono">0 cyc · 0.00 μs</div>
+        </div>
+        <div class="mon-section">
+          <div class="mon-title">并发搬运与数据归属（数据量 / BankGroup）</div>
+          <div id="coreActiveInstList" class="mon-inst-list"></div>
+        </div>
+        <div class="mon-section">
+          <div class="mon-title">片上 Buffer 水位与驻留张量</div>
+          <div id="coreBufferList" class="mon-buf-list"></div>
+        </div>
+        <div class="mon-section">
+          <div id="coreStallBox" class="stall-box ok"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Playback & Cycle Stepper -->
+    <div class="core-scrubber-bar">
+      <div class="ctrl-group">
+        <button id="corePlayBtn" class="primary" style="min-width:82px">▶ 播放</button>
+        <button id="coreHomeBtn" class="icon" title="回到起点">⏮</button>
+        <button id="corePrevBtn" class="icon" title="上一事件 (←)">◀</button>
+        <button id="coreNextBtn" class="icon" title="下一事件 (→)">▶</button>
+        <button id="coreStepBackBtn" title="后退 50 cycles">-50c</button>
+        <button id="coreStepFwdBtn" title="前进 50 cycles">+50c</button>
+        <button id="coreNextStallBtn" class="warn-btn" title="跳转至下一个同步阻塞 / 空泡时刻">⚡ 下一阻塞</button>
+        <select id="coreSpeedSelect" title="播放倍速">
+          <option value="0.1">0.1×</option>
+          <option value="0.25" selected>0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <div class="core-mini-wrap"><canvas id="coreMiniCanvas"></canvas></div>
+      <div id="coreScrubReadout" class="playhead-readout">0.00 μs</div>
+    </div>
+  </section>
+</div>
+
+<!-- Shared IR / Ascend C Mapper Dialog -->
+<dialog id="mapperDialog" class="mapper-dialog" aria-labelledby="mapperTitle">
+  <div class="mapper-head">
+    <div>
+      <h2 id="mapperTitle">Pipeline IR / Ascend C 算子无关映射器</h2>
+      <p>支持直接粘贴标准 Pipeline IR JSON、msOpProf trace.json，或任意 Ascend C 代码 + 指令流（可带 tensor / bytes / bg 元数据）。</p>
+    </div>
+    <button id="mapCloseBtn" class="icon" type="button" aria-label="关闭">✕</button>
+  </div>
+  <div class="mapper-body">
+    <div class="mapper-top-row">
+      <label>算子名称<input id="mapOpName" type="text" placeholder="例如 MatMulV3 / FlashAttn" /></label>
+      <label>Shape / 精度<input id="mapShape" type="text" placeholder="例如 M=3930, K=5120, N=5120 · BF16" /></label>
+      <div class="mapper-presets">
+        <span>示例模板：</span>
+        <button type="button" data-preset="matmul_v3">MatMulV3 (Cube)</button>
+        <button type="button" data-preset="flash_fusion">FlashAttn (AIC+2AIV融合)</button>
+        <button type="button" data-preset="rmsnorm_vector">RMSNorm (双AIV向量)</button>
+      </div>
+    </div>
+    <div class="mapper-editors">
+      <div class="mapper-col">
+        <div class="mapper-col-head">
+          <strong>1. Ascend C 算子源码（可选）</strong>
+          <label class="file-btn">上传 .cpp <input id="mapCodeFile" type="file" accept=".cpp,.h,.c,.txt" hidden /></label>
+        </div>
+        <textarea id="mapCodeInput" spellcheck="false"></textarea>
+      </div>
+      <div class="mapper-col">
+        <div class="mapper-col-head">
+          <strong>2. 指令流水 / Pipeline IR / msOpProf Trace</strong>
+          <label class="file-btn">上传 Trace <input id="mapTraceFile" type="file" accept=".json,.jsonl,.csv,.txt,.asm" hidden /></label>
+        </div>
+        <textarea id="mapTraceInput" spellcheck="false"></textarea>
+      </div>
+    </div>
+    <div class="mapper-preview">
+      <div class="mapper-col-head">
+        <strong>3. 映射层实时语义识别预览</strong>
+        <span id="mapPreviewStats" class="mono"></span>
+      </div>
+      <div class="mapper-preview-scroll">
+        <table>
+          <thead><tr><th>行号</th><th>识别 Pipe</th><th>硬件通路 Path</th><th>语义说明</th><th>源码片段</th></tr></thead>
+          <tbody id="mapPreviewBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="mapper-foot">
+    <button id="mapCancelBtn" type="button">取消</button>
+    <button id="mapTranslateBtn" class="primary" type="button">✦ 翻译并载入核内动画</button>
+  </div>
+</dialog>
+
+<div class="tooltip" id="tooltip"></div>
+
+<section class="drawer" id="drawer" aria-label="上板实测与 PR #3 数据汇总">
+  <div class="drawer-handle" id="drawerHandle">
+    <div class="drawer-pill"></div>
+    <h3>实测数据与 PR #3 MatMulV3 证据汇总</h3>
+    <div class="drawer-badges">
+      <span class="pill good">MiniMax 实测</span>
+      <span class="pill info">SparseFlashMlaVllm</span>
+      <span class="pill warn" id="rsiBadge">PR #3 MatMulV3</span>
+    </div>
+    <div class="drawer-right">
+      <span>点击展开实测表 · 点击行载入核内分析</span>
+      <span class="drawer-chev">⌃</span>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-toolbar">
+      <div class="seg" id="drawerTabSeg">
+        <button data-tab="all" class="active">全部</button>
+        <button data-tab="rsi-matmul">PR #3 MatMulV3 实测</button>
+        <button data-tab="real-minimax">MiniMax M3-Flash</button>
+        <button data-tab="real-sparse">SparseFlashMlaVllm</button>
+        <button data-tab="sample-rsi">RSI 迭代</button>
+      </div>
+      <input type="search" class="drawer-search" id="drawerSearch" placeholder="搜索模型 / Shape / Record ID / Kernel..." />
+      <div class="drawer-kpis" id="drawerKpis"></div>
+    </div>
+    <div class="table-wrap">
+      <table class="ob" id="onboardTable">
+        <thead>
+          <tr>
+            <th data-col="sourceLabel">数据来源</th>
+            <th data-col="model">模型 / 算子</th>
+            <th data-col="version">版本 / 场景</th>
+            <th data-col="shape">Shape / Provenance</th>
+            <th data-col="dtype">精度</th>
+            <th data-col="measuredUs" class="num">实测耗时 (μs)</th>
+            <th data-col="theoreticalUs" class="num">基准 / 理论 (μs)</th>
+            <th data-col="achievementPct" class="num">达成率 / 增益</th>
+            <th data-col="mfuPct" class="num">MFU</th>
+            <th data-col="mbuPct" class="num">MBU</th>
+            <th data-col="blockNum" class="num">核数</th>
+            <th data-col="kernel">Kernel / 备注</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="onboardTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script src="data/npu-workbench-data.js"></script>
+<script src="src/core/arch-profiles.js"></script>
+<script src="src/core/pipeline-ir.js"></script>
+<script src="src/core/ascendc-mapper.js"></script>
+<script src="src/app/workbench-store.js"></script>
+<script src="src/ui/workbench-drawer.js"></script>
+<script src="src/ui/mapper-modal.js"></script>
+<script src="src/ui/core-view.js"></script>
+<script src="src/pages/core-page.js"></script>
+</body>
+</html>

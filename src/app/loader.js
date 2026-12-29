@@ -3,7 +3,7 @@
 // The page shell is intentionally kept in index.html. This loader waits until
 // the browser has painted that shell, then loads the data and runtime layers
 // without making a 30 MiB curve file part of the HTML parser's critical path.
-const BOOT_VERSION='20261228a'
+const BOOT_VERSION='20261229b'
 
 function loadScript(src){
   return new Promise((resolve,reject)=>{
