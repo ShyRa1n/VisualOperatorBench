@@ -177,7 +177,13 @@
       };
     });
 
-    const togglePlay = () => { state.playing = !state.playing; updatePlayButtons(); };
+    const togglePlay = () => {
+      if (!state.playing && state.playhead >= state.totalSpan - 1e-4) {
+        state.playhead = 0;
+      }
+      state.playing = !state.playing;
+      updatePlayButtons();
+    };
     document.getElementById('playBtn').onclick = togglePlay;
     document.getElementById('homeBtn').onclick = () => { state.playhead = 0; pipelineView.renderFrame(); };
     document.getElementById('prevEvtBtn').onclick = () => stepEvent(-1);
@@ -228,7 +234,11 @@
     if (state.playing) {
       const span = Math.max(1, state.totalSpan);
       state.playhead += dt * (span / 32) * state.speed;
-      if (state.playhead > state.totalSpan) state.playhead = 0;
+      if (state.playhead >= state.totalSpan) {
+        state.playhead = state.totalSpan;
+        state.playing = false;
+        updatePlayButtons();
+      }
     }
     pipelineView.renderFrame();
     requestAnimationFrame(tick);
