@@ -207,6 +207,53 @@
 .bottom-alerts-card{display:flex;flex-direction:column}
 .alerts-head-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
+/* Real-Time Linkage Strip (fixed height 34px -> zero layout jitter at 60fps) */
+.alert-live-strip{
+  height:34px;flex:0 0 34px;
+  display:flex;align-items:center;gap:8px;padding:0 16px;
+  background:#f8fafd;border-bottom:1px solid #e8edf5;
+  font-size:11.5px;color:var(--wb-text2);
+  white-space:nowrap;overflow:hidden;contain:layout style;
+}
+.alert-live-strip .live-dot{
+  width:7px;height:7px;border-radius:50%;background:#1e8e3e;flex:none;
+  box-shadow:0 0 0 3px rgba(30,142,62,.18);
+}
+.alert-live-strip .live-dot.hit-break{background:#d93025;box-shadow:0 0 0 3px rgba(217,48,37,.22)}
+.alert-live-strip .live-dot.hit-hw{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.22)}
+.alert-live-strip .live-time{font-weight:700;color:var(--wb-text);min-width:96px;flex:none}
+.alert-live-strip .live-scope{
+  font-weight:600;color:var(--blue);background:var(--blue-soft);
+  padding:1px 8px;border-radius:9999px;font-size:10.5px;flex:none;
+}
+.alert-live-strip .live-sep{color:#dadce0;flex:none}
+.alert-live-strip .live-hits{
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--wb-text2);font-weight:500;
+}
+.alert-live-strip .live-hits b{color:var(--wb-text);font-weight:700}
+.alert-live-strip .live-hits b.break-hit{color:#c5221f}
+.alert-live-strip .live-hits b.hw-hit{color:#b06000}
+
+/* Live-synced highlight on active hardware columns & hit alert cards (zero layout shift!) */
+.alert-unit-col.is-live .alert-col-head{
+  box-shadow:0 0 0 2px rgba(26,115,232,.38);
+}
+.alert-unit-col.pipe.is-live .alert-col-head{
+  box-shadow:0 0 0 2px rgba(217,48,37,.45);
+}
+.alert-item.is-live-hit{
+  box-shadow:0 0 0 2px rgba(26,115,232,.55), 0 3px 10px rgba(26,115,232,.16);
+}
+.alert-unit-col.pipe .alert-item.is-live-hit{
+  box-shadow:0 0 0 2px rgba(217,48,37,.65), 0 3px 10px rgba(217,48,37,.18);
+}
+.alert-live-pill{
+  display:none;font:700 9.5px var(--font-mono);padding:1px 6px;border-radius:9999px;
+  background:#1a73e8;color:#fff;flex:none;
+}
+.alert-unit-col.pipe .alert-live-pill{background:#d93025}
+.alert-item.is-live-hit .alert-live-pill{display:inline-flex;align-items:center}
+
 /* Horizontal multi-column unit layout: only triggered units + pipeline breaks (compliant units hidden) */
 .alert-columns-wrap{
   display:grid;

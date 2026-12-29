@@ -260,6 +260,16 @@
       </div>
     </div>
 
+    <!-- Live Playhead / Viewport Sync Strip (fixed 34px height, zero jitter) -->
+    <div class="alert-live-strip" id="alertLiveStrip">
+      <span class="live-dot" id="alertLiveDot"></span>
+      <span class="live-time mono" id="alertLiveTime">t = 0.00 μs</span>
+      <span class="live-sep">|</span>
+      <span class="live-scope mono" id="alertWindowTag">全局视窗</span>
+      <span class="live-sep">|</span>
+      <span class="live-hits" id="alertLiveHits">播放、拖动、悬停或缩放上方指令流水时，下方告警与断连实时联动刷新</span>
+    </div>
+
     <!-- A/B Comparison Summary Strip (visible only in A/B compare mode) -->
     <div class="alert-ab-summary" id="alertAbSummary" hidden></div>
 
