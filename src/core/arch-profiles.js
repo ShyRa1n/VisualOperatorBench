@@ -172,12 +172,12 @@
    * ensure ZERO line-over-box crossings and ZERO label collisions.
    */
   const SIMPLIFIED_DATAFLOW = {
-    width: 540,
+    width: 554,
     height: 590,
     subcores: [
       { id: 'AIC',  label: 'AIC · Matrix Cube Core', rect: [118, 12, 382, 212], accent: '#1a73e8' },
-      { id: 'AIV1', label: 'AIV1 · Vector Core 1',   rect: [118, 276, 382, 146], accent: '#4f46e5' },
-      { id: 'AIV2', label: 'AIV2 · Vector Core 2',   rect: [118, 434, 382, 146], accent: '#7c3aed' }
+      { id: 'AIV1', label: 'AIV0 · Vector Core 0',   rect: [118, 276, 382, 146], accent: '#4f46e5' },
+      { id: 'AIV2', label: 'AIV1 · Vector Core 1',   rect: [118, 434, 382, 146], accent: '#7c3aed' }
     ],
     nodes: [
       // External GM + Cross-Core Sync
@@ -194,24 +194,24 @@
       { id: 'AIC_SCA',  label: 'SCALAR',   sub: 'AIC Ctrl',   kind: 'scalar',  rect: [130, 164, 68, 46], lanes: [5] },
       { id: 'FIXP',     label: 'FixP',     sub: 'FixPipe 后处理 & 路由', kind: 'fixp', rect: [226, 164, 262, 46], lanes: [3, 4] },
 
-      // AIV1 Separated Modules
-      { id: 'V1_SCA',   label: 'SCALAR',   sub: 'V1 Ctrl',    kind: 'scalar',  rect: [130, 306, 62, 48], lanes: [9] },
+      // AIV0 Separated Modules (internal id AIV1/V1_* kept for IR/test compatibility)
+      { id: 'V1_SCA',   label: 'SCALAR',   sub: 'V0 Ctrl',    kind: 'scalar',  rect: [130, 306, 62, 48], lanes: [9] },
       { id: 'V1_VEC',   label: 'VECTOR',   sub: 'SIMD 256B',  kind: 'vector',  rect: [216, 306, 156, 26],lanes: [7] },
       { id: 'V1_REG',   label: 'Register', sub: '32×VR',      kind: 'buffer',  rect: [238, 338, 112, 18],lanes: [7] },
       { id: 'V1_SFU',   label: 'SFU',      sub: 'Exp/Rsqrt',  kind: 'vector',  rect: [388, 306, 100, 48],lanes: [7] },
-      { id: 'V1_UB',    label: 'UB1',      sub: 'AIV1 Unified Buffer · 256 KB', kind: 'buffer', rect: [130, 372, 358, 38], lanes: [4, 6, 7, 8] },
+      { id: 'V1_UB',    label: 'UB0',      sub: 'AIV0 Unified Buffer · 256 KB', kind: 'buffer', rect: [130, 372, 358, 38], lanes: [4, 6, 7, 8] },
 
-      // AIV2 Separated Modules
-      { id: 'V2_SCA',   label: 'SCALAR',   sub: 'V2 Ctrl',    kind: 'scalar',  rect: [130, 464, 62, 48], lanes: [13] },
+      // AIV1 Separated Modules (internal id AIV2/V2_* kept for IR/test compatibility)
+      { id: 'V2_SCA',   label: 'SCALAR',   sub: 'V1 Ctrl',    kind: 'scalar',  rect: [130, 464, 62, 48], lanes: [13] },
       { id: 'V2_VEC',   label: 'VECTOR',   sub: 'SIMD 256B',  kind: 'vector',  rect: [216, 464, 156, 26],lanes: [11] },
       { id: 'V2_REG',   label: 'Register', sub: '32×VR',      kind: 'buffer',  rect: [238, 496, 112, 18],lanes: [11] },
       { id: 'V2_SFU',   label: 'SFU',      sub: 'Exp/Rsqrt',  kind: 'vector',  rect: [388, 464, 100, 48],lanes: [11] },
-      { id: 'V2_UB',    label: 'UB2',      sub: 'AIV2 Unified Buffer · 256 KB', kind: 'buffer', rect: [130, 530, 358, 38], lanes: [4, 10, 11, 12] }
+      { id: 'V2_UB',    label: 'UB1',      sub: 'AIV1 Unified Buffer · 256 KB', kind: 'buffer', rect: [130, 530, 358, 38], lanes: [4, 10, 11, 12] }
     ],
     edges: [
       // GM <-> AIC
       { id: 'e_mte2_aic', label: 'MTE2',    labelPos: [88, 62],  group: 'gm',      lanes: [0],   color: '#1a73e8', points: [[56, 74], [130, 74]] },
-      { id: 'e_fixp_gm',  label: 'FixP→GM', labelPos: [164, 236],group: 'gm',      lanes: [3],   color: '#d93025', points: [[262, 210], [262, 236], [56, 236]] },
+      { id: 'e_fixp_gm',  label: 'FixP→GM', labelPos: [152, 234],group: 'gm',      lanes: [3],   color: '#d93025', points: [[262, 210], [262, 234], [56, 234]] },
       // AIC Internal
       { id: 'e_mte1_a',   label: 'MTE1',    labelPos: [212, 40], group: 'onchip',  lanes: [1],   color: '#007b83', points: [[198, 57], [226, 57]] },
       { id: 'e_mte1_b',   label: '',                             group: 'onchip',  lanes: [1],   color: '#007b83', points: [[198, 90], [226, 90]] },
@@ -219,12 +219,12 @@
       { id: 'e_l0b_cube', label: '',                             group: 'compute', lanes: [2],   color: '#1e8e3e', points: [[284, 90], [310, 90]] },
       { id: 'e_cube_l0c', label: '',                             group: 'compute', lanes: [2],   color: '#1e8e3e', points: [[404, 90], [428, 90]] },
       { id: 'e_l0c_fp',   label: '',                             group: 'onchip',  lanes: [3, 4],color: '#d93025', points: [[458, 136], [458, 164]] },
-      // Dedicated Inner Corridor (x=204) UB1/UB2 <-> L1 (never crosses any box!)
-      { id: 'e_ub1_l1',   label: 'UB↔L1',   labelPos: [212, 254],group: 'fusion',  lanes: [4, 8], color: '#c5221f', points: [[198, 122], [204, 122], [204, 372]], bidirectional: true },
-      { id: 'e_ub2_l1',   label: '',                             group: 'fusion',  lanes: [4, 12],color: '#c5221f', points: [[204, 410], [204, 530]], bidirectional: true },
-      // Dedicated Far-Right Corridor (x=514 / x=526) FixP -> UB1 / UB2 (completely outside AIV boxes!)
-      { id: 'e_fp_ub1',   label: 'FixP→UB', labelPos: [504, 252],group: 'fusion',  lanes: [4],   color: '#b91c1c', points: [[488, 182], [514, 182], [514, 391], [488, 391]] },
-      { id: 'e_fp_ub2',   label: '',                             group: 'fusion',  lanes: [4],   color: '#b91c1c', points: [[488, 194], [526, 194], [526, 549], [488, 549]] },
+      // Independent UB0 <-> L1 (inner x=204) and UB1 <-> L1 (corridor y=264 -> right x=512); NO direct UB0 <-> UB1 path
+      { id: 'e_ub1_l1',   label: 'UB0↔L1',  labelPos: [178, 254],group: 'fusion',  lanes: [4, 8], color: '#c5221f', points: [[198, 118], [204, 118], [204, 372]], bidirectional: true },
+      { id: 'e_ub2_l1',   label: 'UB1↔L1',  labelPos: [362, 264],group: 'fusion',  lanes: [4, 12],color: '#c5221f', points: [[198, 128], [213, 128], [213, 264], [512, 264], [512, 540], [488, 540]], bidirectional: true },
+      // Dedicated Far-Right Corridor (x=526 / x=540) FixP -> UB0 / UB1 (completely outside AIV boxes!)
+      { id: 'e_fp_ub1',   label: 'FixP→UB', labelPos: [524, 240],group: 'fusion',  lanes: [4],   color: '#b91c1c', points: [[488, 182], [526, 182], [526, 391], [488, 391]] },
+      { id: 'e_fp_ub2',   label: '',                             group: 'fusion',  lanes: [4],   color: '#b91c1c', points: [[488, 194], [540, 194], [540, 558], [488, 558]] },
       // GM <-> AIV1 & AIV1 Internal
       { id: 'e_mte2_v1',  label: 'MTE2',    labelPos: [98, 372], group: 'gm',      lanes: [6],   color: '#1a73e8', points: [[56, 384], [130, 384]] },
       { id: 'e_mte3_v1',  label: 'MTE3',    labelPos: [98, 413], group: 'gm',      lanes: [8],   color: '#174ea6', points: [[130, 400], [56, 400]] },
