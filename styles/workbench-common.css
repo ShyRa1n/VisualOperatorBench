@@ -170,8 +170,9 @@ button.warn-btn:hover{background:#feefc3}
 .arch-jump-btn:hover{background:#d2e3fc}
 
 .playhead-readout{
-  padding:5px 12px;border-radius:9999px;background:var(--wb-surface3);
-  font:600 12px var(--font-mono);color:var(--wb-text);min-width:118px;text-align:center;
+  padding:5px 10px;border-radius:9999px;background:var(--wb-surface3);
+  font:600 12px var(--font-mono);color:var(--wb-text);
+  width:136px;flex:0 0 136px;text-align:center;white-space:nowrap;overflow:hidden;
   font-variant-numeric:tabular-nums;
 }
 

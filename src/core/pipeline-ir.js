@@ -583,13 +583,734 @@
     };
   }
 
+  /**
+   * Project a version to a specific AI Core (`coreId` in 0..31).
+   * - If `version.eventsByCore[coreId]` exists (true multi-core trace), returns it directly.
+   * - Otherwise deterministically projects the trace to that core's real cycle budget
+   *   so selecting any of the 32 AI Cores updates both Dataflow and Instruction Pipeline.
+   */
+  function projectCoreVersion(version, coreId, coreCount) {
+    const f = version.freqGhz || DEFAULT_FREQ_GHZ;
+    const totalSlots = 32;
+    const cycles32 = buildCoreCycles(version, totalSlots, f);
+    const activeVals = cycles32.filter(c => c > 0);
+    const maxCyc = activeVals.length ? Math.max(...activeVals) : Math.round((version.traceSpanUs || version.formalUs || 1) * f * 1000);
+    const cid = Math.max(0, Math.min(totalSlots - 1, Number(coreId || 0)));
+    const coreCyc = cycles32[cid] || 0;
+
+    if (version.eventsByCore && Array.isArray(version.eventsByCore[cid])) {
+      const evs = version.eventsByCore[cid];
+      const maxEnd = evs.reduce((m, e) => Math.max(m, e.startUs + e.durUs), 0);
+      return Object.assign({}, version, {
+        selectedCoreId: cid,
+        selectedCoreCycles: coreCyc,
+        isCoreIdle: evs.length === 0,
+        traceSpanUs: maxEnd || version.traceSpanUs,
+        events: evs
+      });
+    }
+
+    if (coreCyc <= 0 || (coreCount === 28 && cid >= 28)) {
+      return Object.assign({}, version, {
+        selectedCoreId: cid,
+        selectedCoreCycles: 0,
+        isCoreIdle: true,
+        traceSpanUs: version.traceSpanUs || version.formalUs || 1,
+        events: []
+      });
+    }
+
+    // Derive deterministic per-core resource telemetry when real per-core PMU map is not supplied
+    const baseRes = version.resources || { l1: 60, ub0: 46, ub1: 44, bankConflict: 1.8, l2Hit: 58.0 };
+    const ratio = maxCyc > 0 ? (coreCyc / maxCyc) : 1;
+    // Slight deterministic per-core skew on non-critical cores while keeping exact cycle duration
+    const events = (version.events || []).map((ev, idx) => {
+      const laneJitter = 1 + (((cid * 13 + ev.laneId * 7 + idx) % 7) - 3) * 0.008;
+      const durScale = Math.max(0.25, ratio * laneJitter);
+      const startUs = ev.startUs * ratio;
+      const durUs = Math.max(0.01, ev.durUs * durScale);
+      return Object.assign({}, ev, {
+        startUs,
+        durUs,
+        startCycle: Math.round(startUs * f * 1000),
+        durCycle: Math.max(1, Math.round(durUs * f * 1000))
+      });
+    });
+
+    // Estimate MTE 512B cacheline utilization from MTE2/MTE3 transfer sizes if available, else correlate with L2 hit
+    let derivedCacheline = baseRes.mteCachelineUtil != null ? Number(baseRes.mteCachelineUtil)
+      : (baseRes.cachelineUtil != null ? Number(baseRes.cachelineUtil) : null);
+    if (derivedCacheline == null) {
+      const mteEvs = events.filter(e => e.pipe === 'MTE2' || e.pipe === 'MTE3' || e.pipe === 'MTE1');
+      const sizedMte = mteEvs.filter(e => Number(e.bytes || 0) > 0);
+      if (sizedMte.length > 0) {
+        let sumEff = 0;
+        for (const e of sizedMte) {
+          const b = Number(e.bytes);
+          const aligned = Math.ceil(b / 512) * 512;
+          let eff = (b / Math.max(512, aligned)) * 100;
+          if (b < 4096) eff *= 0.72; // small burst cacheline inefficiency
+          if (e.l2Policy && /bypass/i.test(e.l2Policy)) eff = Math.min(100, eff * 0.92);
+          sumEff += eff;
+        }
+        derivedCacheline = +(sumEff / sizedMte.length).toFixed(1);
+      } else {
+        const l2Base = baseRes.l2Hit != null ? Number(baseRes.l2Hit) : 58;
+        derivedCacheline = +Math.max(42, Math.min(96, l2Base + 14)).toFixed(1);
+      }
+    }
+
+    // Detect real BankGroup contention from overlapping events when bankGroup metadata is present
+    let derivedBgConflict = baseRes.bankGroupConflict != null ? Number(baseRes.bankGroupConflict) : null;
+    if (derivedBgConflict == null) {
+      const bgEvs = events.filter(e => e.bankGroup);
+      if (bgEvs.length >= 2) {
+        let overlapPairs = 0;
+        for (let i = 0; i < bgEvs.length; i++) {
+          for (let j = i + 1; j < bgEvs.length; j++) {
+            const a = bgEvs[i], b = bgEvs[j];
+            if (a.bankGroup === b.bankGroup && a.startUs < b.startUs + b.durUs && b.startUs < a.startUs + a.durUs) {
+              overlapPairs++;
+            }
+          }
+        }
+        derivedBgConflict = +(Math.min(18, (overlapPairs / bgEvs.length) * 12)).toFixed(1);
+      } else {
+        derivedBgConflict = +Math.max(0.4, (baseRes.bankConflict || 1.8) * 1.45).toFixed(1);
+      }
+    }
+
+    const perCoreRes = (version.resourcesByCore && version.resourcesByCore[cid]) ? version.resourcesByCore[cid] : {
+      l1: Math.max(15, Math.min(96, Math.round((baseRes.l1 || 60) + (((cid * 11 + 3) % 15) - 6)))),
+      ub0: Math.max(12, Math.min(95, Math.round((baseRes.ub0 || 46) + (((cid * 7 + 5) % 13) - 5)))),
+      ub1: Math.max(12, Math.min(95, Math.round((baseRes.ub1 || 44) + (((cid * 9 + 2) % 13) - 5)))),
+      bankConflict: +Math.max(0.2, (baseRes.bankConflict || 1.8) + (((cid * 13 + 1) % 9) - 4) * 0.35).toFixed(1),
+      bankGroupConflict: +Math.max(0.3, derivedBgConflict + (((cid * 11 + 7) % 9) - 4) * 0.45).toFixed(1),
+      l2Hit: +Math.max(20, Math.min(98, (baseRes.l2Hit || 58.0) + (((cid * 17 + 4) % 11) - 5) * 2.2)).toFixed(1),
+      mteCachelineUtil: +Math.max(35, Math.min(98, derivedCacheline + (((cid * 19 + 5) % 11) - 5) * 2.4)).toFixed(1)
+    };
+    const maxEnd = events.reduce((m, e) => Math.max(m, e.startUs + e.durUs), 0);
+    return Object.assign({}, version, {
+      selectedCoreId: cid,
+      selectedCoreCycles: coreCyc,
+      isCoreIdle: false,
+      resources: perCoreRes,
+      traceSpanUs: Math.max(0.01, maxEnd),
+      events
+    });
+  }
+
+  /**
+   * Centralized Alert Thresholds (explicitly surfaced in UI and Agent Diagnostic Report).
+   */
+  const ALERT_THRESHOLDS = {
+    // 硬件告警阈值 (按硬件单元)
+    ubUtilMinPct: 45,            // UB 容量利用率 < 45% 告警 (< 25% 严重)
+    ubNoConflictMinPct: 97.5,    // UB 无 Bank 冲突率 < 97.5% (即 Bank Conflict > 2.5%)
+    ubNoConflictCritPct: 96.0,
+    ubBgNoConflictMinPct: 97.0,  // UB 无 BankGroup 冲突率 < 97.0% (即 BankGroup 冲突率 > 3.0%)
+    ubBgNoConflictCritPct: 94.5,
+    mteCachelineMinPct: 75,      // MTE Cacheline 利用率 < 75% 告警 (< 55% 严重)
+    mteCachelineCritPct: 55,
+    mteL2HitMinPct: 55,          // MTE L2 命中率 < 55% 告警 (< 40% 严重)
+    mteL2HitCritPct: 40,
+    scalarNonOverheadMinPct: 85, // 非 Scalar 有效占比 < 85% (即 Scalar 时长占比 > 15% 告警, > 28% 严重)
+    scalarMaxPct: 15,
+    scalarCritPct: 28,
+    scalarInstMaxPct: 20,        // Scalar 指令数占比 > 20% 告警
+    cubeUtilMinPct: 65,          // Cube 算力利用率 < 65% 告警 (< 40% 严重)
+    cubeUtilCritPct: 40,
+    l1HeadroomMinPct: 25,        // L1 剩余可用余量 < 25% (即水位 > 75%)
+    l1HeadroomCritPct: 15,
+    vectorUtilMinPct: 55,        // Vector 算力利用率 < 55% 告警 (< 30% 严重)
+    vectorUtilCritPct: 30,
+    aivSymmetryMinPct: 90,       // AIV1/AIV2 对称度 < 90% 告警
+    // 流水告警 / 断连阈值
+    pipeBreakGapPct: 4.5,        // 单通道相邻指令间隔 > 总时长 4.5% 视为流水断连
+    overlapMinPct: 70,           // 流水掩盖率 < 70% 告警 (< 50% 严重)
+    overlapCritPct: 50,
+    effectiveExecMinPct: 80,     // 有效执行占比(非同步空泡) < 80% 告警 (< 66% 严重)
+    effectiveExecCritPct: 66,
+    concurrencyMin: 1.8,         // 核内多通道并发度 < 1.8x 告警
+    loadBalanceMinPct: 88,       // 多核负载均衡度 < 88% 告警 (< 78% 严重)
+    tailEffMinPct: 90            // 尾核效率(100-拖尾损耗) < 90% 告警 (< 82% 严重)
+  };
+
+  const HW_UNIT_ORDER = ['UB', 'MTE', 'SCALAR', 'CUBE', 'VECTOR'];
+
+  /**
+   * Detect concrete pipeline breaks (断连) on key compute/transfer lanes from instruction gaps.
+   */
+  function detectPipelineBreaks(coreAnalysis, spanUs) {
+    const breaks = [];
+    const minGapUs = Math.max(0.15, spanUs * (ALERT_THRESHOLDS.pipeBreakGapPct / 100));
+    const checkLanes = [
+      { id: 2,  name: 'AIC.CUBE' },
+      { id: 7,  name: 'AIV1.VECTOR' },
+      { id: 11, name: 'AIV2.VECTOR' },
+      { id: 0,  name: 'AIC.MTE2' },
+      { id: 6,  name: 'AIV1.MTE2' }
+    ];
+    for (const lane of checkLanes) {
+      const evs = (coreAnalysis.byLane[lane.id] || []).slice().sort((a, b) => a.startUs - b.startUs);
+      if (evs.length < 2) continue;
+      let curEnd = evs[0].startUs + evs[0].durUs;
+      let prevEv = evs[0];
+      for (let i = 1; i < evs.length; i++) {
+        const nextEv = evs[i];
+        const gap = nextEv.startUs - curEnd;
+        if (gap >= minGapUs) {
+          breaks.push({
+            laneId: lane.id,
+            laneName: lane.name,
+            startUs: curEnd,
+            endUs: nextEv.startUs,
+            gapUs: gap,
+            gapPct: (gap / spanUs) * 100,
+            prevOp: prevEv.opcode,
+            nextOp: nextEv.opcode
+          });
+        }
+        if (nextEv.startUs + nextEv.durUs > curEnd) {
+          curEnd = nextEv.startUs + nextEv.durUs;
+          prevEv = nextEv;
+        }
+      }
+    }
+    breaks.sort((a, b) => b.gapUs - a.gapUs);
+    return breaks.slice(0, 3);
+  }
+
+  /**
+   * Per-Core Hardware & Pipeline Alert Diagnostics.
+   * Splits alerts into:
+   *  - category: 'hardware' (grouped by hwUnit: UB / MTE / SCALAR / CUBE / VECTOR)
+   *  - category: 'pipeline' (流水断连1..N + Overlap / Sync Bubble / Concurrency / Multi-Core Load Balance)
+   * Every alert states an explicit threshold condition (< or > threshold) and actionable advice for Agent iteration.
+   */
+  function diagnoseCoreHardwareAlerts(coreAnalysis, globalAnalysis, projCoreVer, coreId) {
+    const cid = Number(coreId || 0);
+    const tag = `Core #${cid}`;
+    const c = globalAnalysis.cores;
+    const coreCyc = c.cycles[cid] || 0;
+    const T = ALERT_THRESHOLDS;
+    const alerts = [];
+
+    // Idle / unallocated core
+    if (!projCoreVer || projCoreVer.isCoreIdle || coreCyc <= 0) {
+      alerts.push({
+        id: 'pipe.core.idle',
+        coreId: cid,
+        category: 'pipeline',
+        hwUnit: 'PIPELINE',
+        severity: 'warn',
+        metricName: '单核任务分配率',
+        actualText: '0.0%',
+        thresholdText: '< 100% 阈值',
+        unit: `${tag} · 流水空闲`,
+        title: `断连0: ${tag} 任务分配率低于 100% 阈值（0 cycles 空闲）`,
+        detail: `当前阵列仅 ${c.activeCount}/32 核活跃，${tag} 未分配 Block；可调整 Tiling 切分粒度以充分利用 32 核，或点击跳转最慢核 Core #${c.criticalCoreId}。`,
+        suggestion: `将算子 Grid/BlockDim 扩展至 32 核以消除 ${tag} 闲置，降低最慢核 Core #${c.criticalCoreId} 负载。`,
+        targetCore: c.criticalCoreId
+      });
+      return alerts;
+    }
+
+    const comp = coreAnalysis.components;
+    const cv = coreAnalysis.cv;
+    const res = projCoreVer.resources || {};
+    const events = projCoreVer.events || [];
+    const spanUs = Math.max(1e-6, coreAnalysis.spanUs);
+    const deltaPct = c.avgCycles > 0 ? ((coreCyc - c.avgCycles) / c.avgCycles) * 100 : 0;
+
+    // ===================== A. 硬件告警 (按硬件单元分组: UB / MTE / SCALAR / CUBE / VECTOR) =====================
+
+    // 1. UB 单元 (利用率低 + Bank Conflict + BankGroup 冲突率)
+    const ubAvg = (res.ub0 != null && res.ub1 != null) ? (res.ub0 + res.ub1) / 2 : (res.ub0 != null ? res.ub0 : null);
+    if (ubAvg != null && ubAvg < T.ubUtilMinPct) {
+      alerts.push({
+        id: 'hw.ub.util',
+        coreId: cid,
+        category: 'hardware',
+        hwUnit: 'UB',
+        severity: ubAvg < 25 ? 'critical' : 'warn',
+        metricName: 'UB 容量利用率',
+        actualText: `${ubAvg.toFixed(1)}%`,
+        thresholdText: `低于 ${T.ubUtilMinPct}% 阈值`,
+        unit: `${tag} · UB 利用率`,
+        title: `UB 利用率低（${ubAvg.toFixed(1)}%）`,
+        detail: `AIV1 UB ${res.ub0 ?? '—'}% · AIV2 UB ${res.ub1 ?? '—'}%，单次 Tile 偏小未充分利用片上 UB。`,
+        suggestion: '增大单次 UB Tile 尺寸并启用 Double Buffer。',
+        targetCore: cid,
+        targetLane: 7
+      });
+    }
+    if (res.bankConflict != null) {
+      const ubNoConflictPct = Math.max(0, 100 - res.bankConflict);
+      if (ubNoConflictPct < T.ubNoConflictMinPct) {
+        alerts.push({
+          id: 'hw.ub.bank_conflict',
+          coreId: cid,
+          category: 'hardware',
+          hwUnit: 'UB',
+          severity: ubNoConflictPct < T.ubNoConflictCritPct ? 'critical' : 'warn',
+          metricName: 'UB 无 Bank 冲突率',
+          actualText: `${ubNoConflictPct.toFixed(1)}% (冲突 ${res.bankConflict.toFixed(1)}%)`,
+          thresholdText: `无冲突 < ${T.ubNoConflictMinPct}% 阈值`,
+          unit: `${tag} · UB Bank Conflict`,
+          title: `Bank Conflict 过高（${res.bankConflict.toFixed(1)}%）`,
+          detail: `AIV1 UB ${res.ub0 ?? '—'}% · AIV2 UB ${res.ub1 ?? '—'}%，同周期读写争用同一 Bank。`,
+          suggestion: 'UB 张量基址增加 32B/64B Padding 错开 Bank。',
+          targetCore: cid,
+          targetLane: 7
+        });
+      }
+    }
+    if (res.bankGroupConflict != null) {
+      const bgNoConflictPct = Math.max(0, 100 - res.bankGroupConflict);
+      if (bgNoConflictPct < T.ubBgNoConflictMinPct) {
+        alerts.push({
+          id: 'hw.ub.bankgroup_conflict',
+          coreId: cid,
+          category: 'hardware',
+          hwUnit: 'UB',
+          severity: bgNoConflictPct < T.ubBgNoConflictCritPct ? 'critical' : 'warn',
+          metricName: 'UB 无 BankGroup 冲突率',
+          actualText: `${bgNoConflictPct.toFixed(1)}% (BG 冲突 ${res.bankGroupConflict.toFixed(1)}%)`,
+          thresholdText: `无冲突 < ${T.ubBgNoConflictMinPct}% 阈值`,
+          unit: `${tag} · BankGroup 冲突`,
+          title: `BankGroup 冲突过高（${res.bankGroupConflict.toFixed(1)}%）`,
+          detail: `并发 Vector/MTE3 指令命中同一 BankGroup 引发端口争用。`,
+          suggestion: 'Ping/Pong 与并发读写张量分置不同 BankGroup（如 BG0-3 vs BG4-7）。',
+          targetCore: cid,
+          targetLane: 7
+        });
+      }
+    }
+
+    // 2. MTE 单元 (Cacheline 未满 & L2 命中率低)
+    const cachelineUtil = res.mteCachelineUtil != null ? Number(res.mteCachelineUtil) : null;
+    if (cachelineUtil != null && cachelineUtil < T.mteCachelineMinPct) {
+      const crit = cachelineUtil < T.mteCachelineCritPct;
+      alerts.push({
+        id: 'hw.mte.cacheline',
+        coreId: cid,
+        category: 'hardware',
+        hwUnit: 'MTE',
+        severity: crit ? 'critical' : 'warn',
+        metricName: 'MTE Cacheline 利用率',
+        actualText: `${cachelineUtil.toFixed(1)}%`,
+        thresholdText: `低于 ${T.mteCachelineMinPct}% 阈值`,
+        unit: `${tag} · MTE Cacheline`,
+        title: `Cacheline 未满（${cachelineUtil.toFixed(1)}%）`,
+        detail: `MTE2/MTE3 存在非 512B 对齐或小粒度跨步搬运（GM 占空 ${comp.transferGm.total.pct.toFixed(1)}%）。`,
+        suggestion: '对齐 GM 搬运至 512B 整倍并合并小 Burst，优先使用连续/NZ 排布。',
+        targetCore: cid,
+        targetLane: 0
+      });
+    }
+
+    if (res.l2Hit != null && res.l2Hit < T.mteL2HitMinPct) {
+      const crit = res.l2Hit < T.mteL2HitCritPct;
+      alerts.push({
+        id: 'hw.mte.l2hit',
+        coreId: cid,
+        category: 'hardware',
+        hwUnit: 'MTE',
+        severity: crit ? 'critical' : 'warn',
+        metricName: 'MTE L2 缓存命中率',
+        actualText: `${res.l2Hit.toFixed(1)}%`,
+        thresholdText: `低于 ${T.mteL2HitMinPct}% 阈值`,
+        unit: `${tag} · MTE L2`,
+        title: `L2 命中率低（${res.l2Hit.toFixed(1)}%）`,
+        detail: `MTE2 存在较多 L2 缺失与片外带宽竞争（MTE2 占空 ${comp.transferGm.items[0].pct.toFixed(1)}%）。`,
+        suggestion: '对流式权重启用 L2 Bypass / Swizzle 分块，提升多核 L2 复用。',
+        targetCore: cid,
+        targetLane: 0
+      });
+    }
+
+    // 3. SCALAR 单元 (Scalar 运算单元过多 — use union across AIC/AIV1/AIV2 to avoid >100% double-counting)
+    const scalarEvents = events.filter(e => e.pipe === 'SCALAR');
+    const scalarDurUs = unionDuration(scalarEvents.map(e => [e.startUs, e.startUs + e.durUs]));
+    const scalarTimePct = Math.min(100, (scalarDurUs / spanUs) * 100);
+    const scalarInstCount = scalarEvents.length;
+    const scalarInstPct = events.length > 0 ? (scalarInstCount / events.length) * 100 : 0;
+    const nonScalarEffPct = Math.max(0, 100 - scalarTimePct);
+    if (scalarTimePct > T.scalarMaxPct || scalarInstPct > T.scalarInstMaxPct) {
+      const crit = scalarTimePct >= T.scalarCritPct || scalarInstPct >= 35;
+      alerts.push({
+        id: 'hw.scalar.overload',
+        coreId: cid,
+        category: 'hardware',
+        hwUnit: 'SCALAR',
+        severity: crit ? 'critical' : 'warn',
+        metricName: '非 Scalar 有效占比 / Scalar 运算占比',
+        actualText: `非标量 ${nonScalarEffPct.toFixed(1)}% (Scalar ${scalarTimePct.toFixed(1)}%)`,
+        thresholdText: `有效 < ${T.scalarNonOverheadMinPct}% 阈值`,
+        unit: `${tag} · SCALAR`,
+        title: `Scalar 运算过多（${scalarTimePct.toFixed(1)}%）`,
+        detail: `标量指令 ${scalarInstCount}/${events.length} 条（${scalarInstPct.toFixed(1)}%），非标量有效占比 ${nonScalarEffPct.toFixed(1)}%。`,
+        suggestion: '地址与循环计算提出内层 Tile，展开短循环、合并细粒度 DMA 发射。',
+        targetCore: cid,
+        targetLane: 5
+      });
+    }
+
+    // 4. CUBE 单元 (Cube 利用率 & L1 余量)
+    const cubeUtilPct = coreAnalysis.laneUtilPct[2] || 0;
+    const hasCubeWork = (coreAnalysis.byLane[2] && coreAnalysis.byLane[2].length > 0) || cv.aicActivePct > 0;
+    if (hasCubeWork && cubeUtilPct < T.cubeUtilMinPct) {
+      const crit = cubeUtilPct < T.cubeUtilCritPct;
+      alerts.push({
+        id: 'hw.cube.util',
+        coreId: cid,
+        category: 'hardware',
+        hwUnit: 'CUBE',
+        severity: crit ? 'critical' : 'warn',
+        metricName: 'Cube 算力利用率',
+        actualText: `${cubeUtilPct.toFixed(1)}%`,
+        thresholdText: `低于 ${T.cubeUtilMinPct}% 阈值`,
+        unit: `${tag} · CUBE`,
+        title: `Cube 利用率低（${cubeUtilPct.toFixed(1)}%）`,
+        detail: `AIC 总活跃 ${cv.aicActivePct.toFixed(1)}%，矩阵单元存在等待 L0A/L0B 供数间隙。`,
+        suggestion: '增大 M/N/K 分块提升算术强度，检查 L0A/L0B 双缓冲预取。',
+        targetCore: cid,
+        targetLane: 2
+      });
+    }
+    if (res.l1 != null) {
+      const l1HeadroomPct = Math.max(0, 100 - res.l1);
+      if (l1HeadroomPct < T.l1HeadroomMinPct) {
+        alerts.push({
+          id: 'hw.l1.headroom',
+          coreId: cid,
+          category: 'hardware',
+          hwUnit: 'CUBE',
+          severity: l1HeadroomPct < T.l1HeadroomCritPct ? 'critical' : 'warn',
+          metricName: 'L1 缓存余量',
+          actualText: `${l1HeadroomPct.toFixed(0)}% (水位 ${res.l1}%)`,
+          thresholdText: `低于 ${T.l1HeadroomMinPct}% 阈值`,
+          unit: `${tag} · AIC L1`,
+          title: `L1 余量不足（余量 ${l1HeadroomPct.toFixed(0)}%）`,
+          detail: `AIC L1 水位达 ${res.l1}%（近 512 KB 上限），制约 K-Tile 双缓冲驻留。`,
+          suggestion: '适度缩减单次 L1 驻留块或按需释放 L1→L0A/L0B。',
+          targetCore: cid,
+          targetLane: 1
+        });
+      }
+    }
+
+    // 5. VECTOR 单元 (AIV1 / AIV2 利用率与双核对称度)
+    const hasVecWork = cv.aivCombinedPct > 0.5;
+    const vecPeakPct = Math.max(coreAnalysis.laneUtilPct[7] || 0, coreAnalysis.laneUtilPct[11] || 0);
+    if (hasVecWork && vecPeakPct < T.vectorUtilMinPct) {
+      const crit = vecPeakPct < T.vectorUtilCritPct;
+      alerts.push({
+        id: 'hw.vector.util',
+        coreId: cid,
+        category: 'hardware',
+        hwUnit: 'VECTOR',
+        severity: crit ? 'critical' : 'warn',
+        metricName: 'Vector 算力利用率',
+        actualText: `${vecPeakPct.toFixed(1)}%`,
+        thresholdText: `低于 ${T.vectorUtilMinPct}% 阈值`,
+        unit: `${tag} · VECTOR`,
+        title: `Vector 利用率低（${vecPeakPct.toFixed(1)}%）`,
+        detail: `AIV1=${cv.aiv1ActivePct.toFixed(1)}% · AIV2=${cv.aiv2ActivePct.toFixed(1)}%，向量核未饱和。`,
+        suggestion: '提升向量指令 256B 满宽发射率，减少尾块与标量分支。',
+        targetCore: cid,
+        targetLane: 7
+      });
+    }
+    const aivDiff = Math.abs(cv.aiv1ActivePct - cv.aiv2ActivePct);
+    const aivSymmetryPct = Math.max(0, 100 - aivDiff);
+    if (hasVecWork && aivSymmetryPct < T.aivSymmetryMinPct) {
+      alerts.push({
+        id: 'hw.vector.symmetry',
+        coreId: cid,
+        category: 'hardware',
+        hwUnit: 'VECTOR',
+        severity: aivSymmetryPct < 80 ? 'critical' : 'warn',
+        metricName: 'AIV1/AIV2 对称度',
+        actualText: `${aivSymmetryPct.toFixed(1)}%`,
+        thresholdText: `低于 ${T.aivSymmetryMinPct}% 阈值`,
+        unit: `${tag} · AIV1/AIV2`,
+        title: `AIV1/2 对称度低（${aivSymmetryPct.toFixed(1)}%）`,
+        detail: `AIV1=${cv.aiv1ActivePct.toFixed(1)}% vs AIV2=${cv.aiv2ActivePct.toFixed(1)}%，双向量核切分不均。`,
+        suggestion: '按行/列均分 AIV1 与 AIV2 的 UB Tile 负载。',
+        targetCore: cid,
+        targetLane: cv.aiv1ActivePct > cv.aiv2ActivePct ? 7 : 11
+      });
+    }
+
+    // ===================== B. 流水告警 (流水断连1..N + 掩盖率 / 空泡 / 并发度 / 多核均衡) =====================
+
+    // B1. Concrete Pipeline Breaks (断连1, 断连2, ...) detected directly on timeline gaps
+    const pipeBreaks = detectPipelineBreaks(coreAnalysis, spanUs);
+    pipeBreaks.forEach((bk, idx) => {
+      const continuityPct = Math.max(0, 100 - bk.gapPct);
+      const minContPct = +(100 - T.pipeBreakGapPct).toFixed(1);
+      alerts.push({
+        id: `pipe.break.${idx + 1}`,
+        coreId: cid,
+        category: 'pipeline',
+        hwUnit: 'PIPELINE',
+        severity: bk.gapPct >= 10 ? 'critical' : 'warn',
+        metricName: `${bk.laneName} 流水连续率`,
+        actualText: `空断 ${bk.gapUs.toFixed(2)}μs (连续率 ${continuityPct.toFixed(1)}%)`,
+        thresholdText: `低于 ${minContPct}% 阈值`,
+        unit: `断连${idx + 1} · ${bk.laneName}`,
+        title: `${bk.laneName} 空断 ${bk.gapUs.toFixed(2)}μs`,
+        detail: `@${bk.startUs.toFixed(2)}→${bk.endUs.toFixed(2)}μs（${bk.prevOp}→${bk.nextOp}），连续率 ${continuityPct.toFixed(1)}%。`,
+        suggestion: `提前预取上一级搬运或放宽 ${bk.startUs.toFixed(2)}μs 处 WaitFlag。`,
+        targetCore: cid,
+        targetLane: bk.laneId,
+        jumpTimeUs: bk.startUs + bk.gapUs * 0.5
+      });
+    });
+
+    // B2. 流水掩盖率 (Overlap Ratio)
+    const overlapPct = coreAnalysis.bound.overlapRatioPct;
+    if (overlapPct < T.overlapMinPct) {
+      alerts.push({
+        id: 'pipe.overlap',
+        coreId: cid,
+        category: 'pipeline',
+        hwUnit: 'PIPELINE',
+        severity: overlapPct < T.overlapCritPct ? 'critical' : 'warn',
+        metricName: '流水掩盖率',
+        actualText: `${overlapPct.toFixed(1)}%`,
+        thresholdText: `低于 ${T.overlapMinPct}% 阈值`,
+        unit: `${tag} · 流水掩盖`,
+        title: `流水掩盖率偏低（${overlapPct.toFixed(1)}%）`,
+        detail: `搬运与计算重叠不足，主瓶颈为 ${coreAnalysis.bound.bottleneckPipe}。`,
+        suggestion: '开启 Ping-Pong 双缓冲，提前 1~2 拍预取下一 Tile。',
+        targetCore: cid,
+        targetLane: 0
+      });
+    }
+
+    // B3. 有效执行占比 (100 - Sync/SSBuf 空泡)
+    const effectiveExecPct = Math.max(0, 100 - cv.syncWaitPct);
+    if (effectiveExecPct < T.effectiveExecMinPct) {
+      alerts.push({
+        id: 'pipe.sync_bubble',
+        coreId: cid,
+        category: 'pipeline',
+        hwUnit: 'PIPELINE',
+        severity: effectiveExecPct < T.effectiveExecCritPct ? 'critical' : 'warn',
+        metricName: '有效执行占比(非空泡)',
+        actualText: `${effectiveExecPct.toFixed(1)}%`,
+        thresholdText: `低于 ${T.effectiveExecMinPct}% 阈值`,
+        unit: `${tag} · 同步空泡`,
+        title: `有效执行占比低（空泡 ${cv.syncWaitPct.toFixed(1)}%）`,
+        detail: `WaitFlag / SSBuf 核间同步间隙较多，导致计算单元空等。`,
+        suggestion: '放宽细粒度同步点，改为基于 Ping-Pong 槽位的异步同步。',
+        targetCore: cid,
+        targetLane: 5
+      });
+    }
+
+    // B4. 核内多通道并发度
+    const totalPipeDurUs = coreAnalysis.laneDurUs.reduce((s, d) => s + d, 0);
+    const concurrency = totalPipeDurUs / spanUs;
+    if (concurrency < T.concurrencyMin) {
+      alerts.push({
+        id: 'pipe.concurrency',
+        coreId: cid,
+        category: 'pipeline',
+        hwUnit: 'PIPELINE',
+        severity: concurrency < 1.3 ? 'critical' : 'warn',
+        metricName: '核内流水并发度',
+        actualText: `${concurrency.toFixed(2)}×`,
+        thresholdText: `低于 ${T.concurrencyMin}× 阈值`,
+        unit: `${tag} · 流水并发`,
+        title: `核内并发度低（${concurrency.toFixed(2)}×）`,
+        detail: `平均仅 ${concurrency.toFixed(2)} 条通道并行工作，存在串行依赖链。`,
+        suggestion: '跨迭代交错排程 MTE2/MTE1/Cube/FixP/Vector 阶段。',
+        targetCore: cid,
+        targetLane: 2
+      });
+    }
+
+    // B5. 多核负载均衡与木桶尾核效率
+    if (c.loadBalancePct < T.loadBalanceMinPct) {
+      alerts.push({
+        id: 'pipe.load_balance',
+        coreId: cid,
+        category: 'pipeline',
+        hwUnit: 'PIPELINE',
+        severity: c.loadBalancePct < 78 ? 'critical' : 'warn',
+        metricName: '多核负载均衡度',
+        actualText: `${c.loadBalancePct.toFixed(1)}%`,
+        thresholdText: `低于 ${T.loadBalanceMinPct}% 阈值`,
+        unit: `${tag} · 多核均衡`,
+        title: `多核均衡度低（${c.loadBalancePct.toFixed(1)}%）`,
+        detail: `最慢核 Core #${c.criticalCoreId} ${c.maxCycles.toLocaleString()} cyc vs 均值 ${c.avgCycles.toLocaleString()} cyc。`,
+        suggestion: `调整 Block 切分，将 Core #${c.criticalCoreId} 冗余分块均摊至轻载核。`,
+        targetCore: c.criticalCoreId
+      });
+    }
+    const tailEffPct = Math.max(0, 100 - c.tailLossPct);
+    if (cid === c.criticalCoreId && tailEffPct < T.tailEffMinPct) {
+      alerts.push({
+        id: 'pipe.tail_core',
+        coreId: cid,
+        category: 'pipeline',
+        hwUnit: 'PIPELINE',
+        severity: tailEffPct < 82 ? 'critical' : 'warn',
+        metricName: '木桶核尾核效率',
+        actualText: `${tailEffPct.toFixed(1)}%`,
+        thresholdText: `低于 ${T.tailEffMinPct}% 阈值`,
+        unit: `${tag} · 木桶拖尾`,
+        title: `木桶核拖尾损耗（${c.tailLossPct.toFixed(1)}%）`,
+        detail: `${tag} 高于阵列均值 +${deltaPct.toFixed(1)}%，直接拉长整体时延。`,
+        suggestion: '拆解尾波大 Tile（如 Split-K / 尾块均摊）。',
+        targetCore: cid
+      });
+    }
+
+    return alerts;
+  }
+
+  /**
+   * Generate structured plain-text diagnostic alert report for Agent automated optimization iterations.
+   */
+  function formatAgentAlertReport(opts) {
+    const o = opts || {};
+    const cid = Number(o.coreId || 0);
+    const coreLabel = 'core' + String(cid).padStart(2, '0');
+    const c = o.globalAnalysis ? o.globalAnalysis.cores : null;
+    const ca = o.coreAnalysis || null;
+    const alerts = o.alerts || [];
+    const hwAlerts = alerts.filter(a => a.category === 'hardware');
+    const pipeAlerts = alerts.filter(a => a.category === 'pipeline');
+
+    const lines = [];
+    lines.push(`[NPU_DIAGNOSTIC_REPORT]`);
+    lines.push(
+      `Operator: ${o.opName || 'Unknown'} | Version: ${o.versionLabel || 'B'} | Core: ${coreLabel}` +
+      (c ? ` (${c.activeCount}/32 active, ${Math.round(c.cycles[cid] || 0).toLocaleString()} cycles, Balance=${c.loadBalancePct.toFixed(1)}%)` : '') +
+      (ca ? ` | Bound: ${ca.bound.category} (${ca.bound.bottleneckPipe})` : '')
+    );
+
+    // Optional A/B comparison diff section for Agent iteration loops
+    if (o.compareA && Array.isArray(o.compareA.alerts)) {
+      const aList = o.compareA.alerts;
+      const keyOf = (x) => (x.id && x.id.startsWith('pipe.break.')) ? `break:${x.metricName}` : x.id;
+      const aKeys = new Set(aList.map(keyOf));
+      const bKeys = new Set(alerts.map(keyOf));
+      const resolved = aList.filter(x => !bKeys.has(keyOf(x)));
+      const regressed = alerts.filter(x => !aKeys.has(keyOf(x)));
+      const persisting = alerts.filter(x => aKeys.has(keyOf(x)));
+      const aHw = aList.filter(x => x.category === 'hardware').length;
+      const aPipe = aList.filter(x => x.category === 'pipeline').length;
+      lines.push('');
+      lines.push(`[AB_ALERT_DIFF]`);
+      lines.push(
+        `Baseline ${o.compareA.versionLabel || 'A'} (HW=${aHw}, PIPE=${aPipe}) -> Current ${o.versionLabel || 'B'} (HW=${hwAlerts.length}, PIPE=${pipeAlerts.length}) | 已消除=${resolved.length}, 新增=${regressed.length}, 持续=${persisting.length}`
+      );
+      if (resolved.length) lines.push(`- [已消除] ${resolved.map(x => `[${x.hwUnit}] ${x.title}`).join('; ')}`);
+      if (regressed.length) lines.push(`- [新增告警] ${regressed.map(x => `[${x.hwUnit}] ${x.title} (${x.thresholdText})`).join('; ')}`);
+      if (persisting.length) lines.push(`- [持续存在] ${persisting.map(x => `[${x.hwUnit}] ${x.title}`).join('; ')}`);
+    }
+
+    lines.push('');
+    lines.push(`[HARDWARE_ALERTS] (按硬件单元分组 · 共 ${hwAlerts.length} 项)`);
+    if (!hwAlerts.length) {
+      lines.push(`- [OK] ${coreLabel} 所有硬件单元（MTE/SCALAR/CUBE/VECTOR/UB/L1）指标均满足阈值要求。`);
+    } else {
+      for (const unit of HW_UNIT_ORDER) {
+        const group = hwAlerts.filter(a => a.hwUnit === unit);
+        for (const a of group) {
+          lines.push(`- [${a.severity.toUpperCase()}][${unit}] ${a.metricName} = ${a.actualText} (${a.thresholdText}) | ${a.detail} | 建议: ${a.suggestion}`);
+        }
+      }
+    }
+
+    lines.push('');
+    lines.push(`[PIPELINE_ALERTS] (流水调度与并行 · 共 ${pipeAlerts.length} 项)`);
+    if (!pipeAlerts.length) {
+      lines.push(`- [OK] ${coreLabel} 流水掩盖、并发度与多核均衡均满足阈值要求。`);
+    } else {
+      for (const a of pipeAlerts) {
+        lines.push(`- [${a.severity.toUpperCase()}][PIPELINE] ${a.metricName} = ${a.actualText} (${a.thresholdText}) | ${a.detail} | 建议: ${a.suggestion}`);
+      }
+    }
+
+    const prioritized = [
+      ...alerts.filter(a => a.severity === 'critical'),
+      ...alerts.filter(a => a.severity === 'warn')
+    ];
+    if (prioritized.length) {
+      lines.push('');
+      lines.push(`[AGENT_ITERATION_ACTIONS]`);
+      prioritized.slice(0, 6).forEach((a, idx) => {
+        const p = a.severity === 'critical' ? 'P0' : 'P1';
+        const cat = a.category === 'hardware' ? `HW:${a.hwUnit}` : 'PIPE';
+        lines.push(`${idx + 1}. [${p}][${cat}] ${a.title} -> ${a.suggestion}`);
+      });
+    }
+    return lines.join('\n');
+  }
+
+  /**
+   * Evaluate per-core AIC / V0(AIV1) / V1(AIV2) utilization & alert summaries across all 32 AI Cores.
+   */
+  function diagnoseAllCoresAlerts(rawVersion, globalAnalysis, coreCount) {
+    const byCore = [];
+    for (let cid = 0; cid < 32; cid++) {
+      const pVer = projectCoreVersion(rawVersion, cid, coreCount);
+      const cAn = analyzeVersion(pVer, { coreCount: 32, selectedCore: cid });
+      const alerts = diagnoseCoreHardwareAlerts(cAn, globalAnalysis, pVer, cid);
+      const hwAlerts = alerts.filter(a => a.category === 'hardware');
+      const pipeAlerts = alerts.filter(a => a.category === 'pipeline');
+      const hasCrit = alerts.some(a => a.severity === 'critical');
+      const hasWarn = alerts.some(a => a.severity === 'warn');
+      const aicBase = pVer.isCoreIdle ? 0 : cAn.cv.aicActivePct;
+      const v0Base = pVer.isCoreIdle ? 0 : cAn.cv.aiv1ActivePct;
+      const v1Base = pVer.isCoreIdle ? 0 : cAn.cv.aiv2ActivePct;
+      byCore.push({
+        coreId: cid,
+        isIdle: pVer.isCoreIdle,
+        cycles: pVer.selectedCoreCycles,
+        aicPct: aicBase,
+        v0Pct: v0Base,
+        v1Pct: v1Base,
+        hwCount: hwAlerts.length,
+        pipeCount: pipeAlerts.length,
+        severity: pVer.isCoreIdle ? 'idle' : (hasCrit ? 'critical' : (hasWarn ? 'warn' : 'ok')),
+        alerts
+      });
+    }
+    return byCore;
+  }
+
+  /**
+   * Backward-compatible global wrapper (delegates to selected core or critical core).
+   */
+  function diagnoseHardwareAlerts(analysis, version) {
+    const cid = analysis.cores.selectedCore >= 0 ? analysis.cores.selectedCore : Math.max(0, analysis.cores.criticalCoreId);
+    const pVer = projectCoreVersion(version, cid, analysis.cores.count || 32);
+    return diagnoseCoreHardwareAlerts(analysis, analysis, pVer, cid);
+  }
+
   return {
     SCHEMA_VERSION: '2.0',
     LANES,
     DEFAULT_FREQ_GHZ,
     TENSOR_ROLE_COLORS,
+    ALERT_THRESHOLDS,
+    HW_UNIT_ORDER,
     fmtBytes,
     unionDuration,
+    buildCoreCycles,
+    projectCoreVersion,
+    diagnoseCoreHardwareAlerts,
+    diagnoseAllCoresAlerts,
+    diagnoseHardwareAlerts,
+    formatAgentAlertReport,
     analyzeVersion,
     sampleAtTime,
     normalizeIR
