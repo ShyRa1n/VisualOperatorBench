@@ -1,0 +1,104 @@
+{
+  "kind": "PipeTimeline",
+  "scope": "sampled_only",
+  "timing_eligible": false,
+  "cores": {
+    "core0.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 2.846061,
+      "active_us": {
+        "SCALAR": 2.12303,
+        "MTE1": 0.660606,
+        "MTE2": 1.150909,
+        "CUBE": 0.637576,
+        "FIXP": 0.941212
+      },
+      "cube_internal_gaps_us": 0.165455,
+      "cube_largest_gap_us": 0.165455,
+      "overlap_with_cube_us": {
+        "SCALAR": 0.136364,
+        "MTE1": 0.309697,
+        "MTE2": 0.293333,
+        "FIXP": 0.637576
+      }
+    },
+    "core3.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 2.4,
+      "active_us": {
+        "MTE2": 0.786667,
+        "MTE1": 0.660606,
+        "CUBE": 0.637576,
+        "SCALAR": 2.006061,
+        "FIXP": 0.612121
+      },
+      "cube_internal_gaps_us": 0.110303,
+      "cube_largest_gap_us": 0.110303,
+      "overlap_with_cube_us": {
+        "MTE2": 0.246061,
+        "MTE1": 0.371515,
+        "SCALAR": 0.318788,
+        "FIXP": 0.438788
+      }
+    }
+  },
+  "complete_events": 15,
+  "pc_events": 0,
+  "mapped_events": 0,
+  "unknown": 0,
+  "invalid": 0,
+  "log_checked": true,
+  "warnings": [],
+  "instruction_duration_sums_us": [],
+  "shape": "s06011",
+  "kernel_sha256": "2440f362c0c3854eff889cff2e89dcd8462d3a7c4157279d0802049d8b0f1a82",
+  "trace_sha256": "35c1d43b758c55796532a62d1ca0a8e8fa52d14d564b3f6e3ae3e7d38b6736ac",
+  "expected": {
+    "id": "s06011",
+    "algorithm": {
+      "mkn": [
+        39,
+        4096,
+        4
+      ],
+      "dtype": "BF16",
+      "layout": "ND",
+      "flops": 1277952,
+      "min_bytes": 352568,
+      "floor_us": 0.088142,
+      "current_us": 3.42125,
+      "model_bound": "memory",
+      "gap_above_noise_us": 3.333108
+    },
+    "code": {
+      "key": 66,
+      "cores": 3,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance",
+      "workspace": 0,
+      "l1_mnk": [
+        16,
+        16,
+        2048
+      ],
+      "l0_mnk": [
+        16,
+        16,
+        1024
+      ],
+      "tiles": [
+        3,
+        1
+      ],
+      "nominal_waves": 1,
+      "tail_split": false,
+      "l1_slots": 2,
+      "cache_flag": 0,
+      "multiwave_family": false
+    },
+    "vs_official": "small_gain"
+  }
+}

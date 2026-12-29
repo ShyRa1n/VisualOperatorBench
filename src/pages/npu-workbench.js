@@ -1781,7 +1781,8 @@
       if (state.drawerTab !== 'all' && r.source !== state.drawerTab) return false;
       if (!q) return true;
       return [r.model, r.version, r.shape, r.kernel, r.sourceLabel, r.operator,
-        r.sourceRecordId, r.localShapeId, r.mappingStatus].join(' ').toLowerCase().includes(q);
+        r.sourceRecordId, r.localShapeId, r.mappingStatus, r.sourceSnapshot,
+        r.instructionEvidence, r.instructionStatus].join(' ').toLowerCase().includes(q);
     });
     const { col, dir } = state.drawerSort;
     rows.sort((a, b) => {
@@ -1817,6 +1818,8 @@
         <td class="num">${r.aicMte2Ratio == null ? '—' : r.aicMte2Ratio.toFixed(1) + '%'}</td>
         <td class="num">${r.l2ReadHitPct == null ? '—' : r.l2ReadHitPct.toFixed(1) + '%'}</td>
         <td class="mono" style="color:var(--wb-muted);max-width:220px;overflow:hidden;text-overflow:ellipsis">${escHtml(r.kernel)}</td>
+        <td>${r.sourceSnapshot ? '<a href="' + escHtml(r.sourceSnapshot) + '" target="_blank" rel="noopener">源码快照</a>' : '—'}</td>
+        <td>${r.instructionEvidence ? '<a href="' + escHtml(r.instructionEvidence) + '" target="_blank" rel="noopener">' + escHtml(r.instructionStatus || '证据') + '</a>' : escHtml(r.instructionStatus || '—')}</td>
       </tr>`;
     }).join('');
   }
@@ -2437,9 +2440,17 @@
   async function loadSiteMatmulSnapshot() {
     if (location.protocol === 'file:') return;
     try {
-      const response = await fetch('data/matmul-rsi.json', { cache: 'no-cache' });
+      const [response, sourceResponse, instrResponse] = await Promise.all([
+        fetch('data/matmul-rsi.json', { cache: 'no-cache' }),
+        fetch('data/matmul-rsi-source/manifest.json', { cache: 'no-cache' }),
+        fetch('data/matmul-rsi-instr/manifest.json', { cache: 'no-cache' })
+      ]);
       if (!response.ok) return;
       const data = await response.json();
+      const sourceManifest = sourceResponse.ok ? await sourceResponse.json() : { rounds: [] };
+      const instrManifest = instrResponse.ok ? await instrResponse.json() : { rounds: [] };
+      const sourceByRound = new Map((sourceManifest.rounds || []).map(x => [x.round, x]));
+      const instrByRound = new Map((instrManifest.rounds || []).map(x => [x.round, x]));
       const rows = [];
       for (const scene of (data.linear_scene_summary || [])) {
         rows.push({
@@ -2468,6 +2479,24 @@
           status: 'measured', mappingStatus: 'round_summary'
         });
       }
+      for (const item of (data.optimization_rounds || [])) {
+        const source = sourceByRound.get(item.round);
+        const instr = instrByRound.get(item.round);
+        rows.push({
+          source: 'rsi-matmul', sourceLabel: 'RSI MatMulV3', group: 'MatMulV3 RSI', model: 'MatMulV3',
+          operator: 'Best source snapshot', version: `Round ${item.round} · ${item.version}`,
+          shape: '全轮最佳实现', dtype: 'source', phase: item.layer || 'optimization',
+          measuredUs: null, theoreticalUs: null, achievementPct: null, mfuPct: null, mbuPct: null,
+          meanUs: null, p90Us: null, blockNum: null, cubeUtilPct: null, aicMacRatio: null,
+          aicMte1Ratio: null, aicMte2Ratio: null, aicFixpRatio: null, aivVecRatio: null,
+          l2ReadHitPct: null, l2WriteHitPct: null, hbmReadBw: null, tempC: null,
+          kernel: `${item.mechanism} · ${item.decision}`,
+          sourceSnapshot: source && source.path ? source.path : null,
+          instructionEvidence: instr && instr.path ? instr.path : null,
+          instructionStatus: instr ? instr.status : 'unmeasured',
+          status: item.decision === 'in_progress' ? 'pending' : 'measured', mappingStatus: 'round_artifact'
+        });
+      }
       for (const item of (data.mappings || [])) {
         if (item.mapping_status !== 'exact' || !item.operator) continue;
         const s = item.shape;
@@ -2483,7 +2512,9 @@
           hbmReadBw: null, tempC: null,
           kernel: `${item.kernel} · ${item.source_record_id}`,
           sourceRecordId: item.source_record_id, localShapeId: item.local_shape_id,
-          mappingStatus: item.mapping_status, status: 'measured'
+          mappingStatus: item.mapping_status, status: 'measured',
+          sourceSnapshot: 'data/matmul-rsi-source/round-10-11/10.01.tail_stream/',
+          instructionStatus: 'unmeasured'
         });
       }
       if (!rows.length) return;

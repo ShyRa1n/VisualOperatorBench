@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "description": "Best retained MatMulV3 source after each completed RSI round.",
+  "baseline": "P253 official MatMulV3 source is kept in the RSI repository baseline.",
+  "copy_policy": "Each snapshot contains the complete changed files for that retained version. Unchanged official files are referenced by the baseline contract.",
+  "rounds": [
+    {
+      "round": 1,
+      "status": "retained",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/",
+      "origin": "dist/mat_mul_v3/01.06.b_panel_l2_bypass",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000051.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "993cad6b77eaea662ffa8de6f43de5ff9c03277bbd22fbb3fea6c1d9971018bc",
+          "bytes": 22754
+        },
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "a9cbf9f1cf5825faae696f77df4c6bfca2424ff2b869c1d97827cbc85e471ef8",
+          "bytes": 2540
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/",
+      "origin": "dist/mat_mul_v3/01.06.b_panel_l2_bypass",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000051.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "993cad6b77eaea662ffa8de6f43de5ff9c03277bbd22fbb3fea6c1d9971018bc",
+          "bytes": 22754
+        },
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "a9cbf9f1cf5825faae696f77df4c6bfca2424ff2b869c1d97827cbc85e471ef8",
+          "bytes": 2540
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/",
+      "origin": "dist/mat_mul_v3/01.06.b_panel_l2_bypass",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000051.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "993cad6b77eaea662ffa8de6f43de5ff9c03277bbd22fbb3fea6c1d9971018bc",
+          "bytes": 22754
+        },
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "a9cbf9f1cf5825faae696f77df4c6bfca2424ff2b869c1d97827cbc85e471ef8",
+          "bytes": 2540
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/",
+      "origin": "dist/mat_mul_v3/01.06.b_panel_l2_bypass",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000051.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "993cad6b77eaea662ffa8de6f43de5ff9c03277bbd22fbb3fea6c1d9971018bc",
+          "bytes": 22754
+        },
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "a9cbf9f1cf5825faae696f77df4c6bfca2424ff2b869c1d97827cbc85e471ef8",
+          "bytes": 2540
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/",
+      "origin": "dist/mat_mul_v3/01.06.b_panel_l2_bypass",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000051.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "993cad6b77eaea662ffa8de6f43de5ff9c03277bbd22fbb3fea6c1d9971018bc",
+          "bytes": 22754
+        },
+        {
+          "path": "data/matmul-rsi-source/round-01-05/01.06.b_panel_l2_bypass/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "a9cbf9f1cf5825faae696f77df4c6bfca2424ff2b869c1d97827cbc85e471ef8",
+          "bytes": 2540
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "status": "retained",
+      "version": "06.06.dense_overlap",
+      "path": "data/matmul-rsi-source/round-06-07/06.06.dense_overlap/",
+      "origin": "dist/mat_mul_v3/06.06.dense_overlap",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000128.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-06-07/06.06.dense_overlap/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "baf944e5af003972848ac266f1bf16fb5f78a4c8c15baf735e6ac62fde56341e",
+          "bytes": 34747
+        },
+        {
+          "path": "data/matmul-rsi-source/round-06-07/06.06.dense_overlap/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "aa0507b154dc63e126197cb3147a86795e4143ca2152302b5100943069f8071d",
+          "bytes": 3859
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "status": "reused",
+      "version": "06.06.dense_overlap",
+      "path": "data/matmul-rsi-source/round-06-07/06.06.dense_overlap/",
+      "origin": "dist/mat_mul_v3/06.06.dense_overlap",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000226.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-06-07/06.06.dense_overlap/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "baf944e5af003972848ac266f1bf16fb5f78a4c8c15baf735e6ac62fde56341e",
+          "bytes": 34747
+        },
+        {
+          "path": "data/matmul-rsi-source/round-06-07/06.06.dense_overlap/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "aa0507b154dc63e126197cb3147a86795e4143ca2152302b5100943069f8071d",
+          "bytes": 3859
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "status": "retained",
+      "version": "08.03.nz_stream_order",
+      "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/",
+      "origin": "dist/mat_mul_v3/08.03.nz_stream_order",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000181.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "baf944e5af003972848ac266f1bf16fb5f78a4c8c15baf735e6ac62fde56341e",
+          "bytes": 34747
+        },
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "aa0507b154dc63e126197cb3147a86795e4143ca2152302b5100943069f8071d",
+          "bytes": 3859
+        },
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_kernel/arch35/mat_mul_gm_order_private.h",
+          "sha256": "78f0024a262fc4054ad75e67a59f23f61a3697152e96bd9cd870d88999884358",
+          "bytes": 31388
+        },
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_kernel/arch35/mat_mul_v3.cpp",
+          "sha256": "0c3a5620666a8c060d7488860e85aed79a03d3f03833ce26a0788f84d0c623d0",
+          "bytes": 16928
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "status": "reused",
+      "version": "08.03.nz_stream_order",
+      "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/",
+      "origin": "dist/mat_mul_v3/08.03.nz_stream_order",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000226.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "baf944e5af003972848ac266f1bf16fb5f78a4c8c15baf735e6ac62fde56341e",
+          "bytes": 34747
+        },
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "aa0507b154dc63e126197cb3147a86795e4143ca2152302b5100943069f8071d",
+          "bytes": 3859
+        },
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_kernel/arch35/mat_mul_gm_order_private.h",
+          "sha256": "78f0024a262fc4054ad75e67a59f23f61a3697152e96bd9cd870d88999884358",
+          "bytes": 31388
+        },
+        {
+          "path": "data/matmul-rsi-source/round-08-09/08.03.nz_stream_order/op_kernel/arch35/mat_mul_v3.cpp",
+          "sha256": "0c3a5620666a8c060d7488860e85aed79a03d3f03833ce26a0788f84d0c623d0",
+          "bytes": 16928
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "status": "retained",
+      "version": "10.01.tail_stream",
+      "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/",
+      "origin": "dist/mat_mul_v3/10.01.tail_stream",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000206.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "ee4643e5765db9ae2361cf5dd832c61e12ab73cd550693ec879ff657df1e4148",
+          "bytes": 37137
+        },
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "aa0507b154dc63e126197cb3147a86795e4143ca2152302b5100943069f8071d",
+          "bytes": 3859
+        },
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_kernel/arch35/mat_mul_gm_order_private.h",
+          "sha256": "78f0024a262fc4054ad75e67a59f23f61a3697152e96bd9cd870d88999884358",
+          "bytes": 31388
+        },
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_kernel/arch35/mat_mul_v3.cpp",
+          "sha256": "0c3a5620666a8c060d7488860e85aed79a03d3f03833ce26a0788f84d0c623d0",
+          "bytes": 16928
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "status": "reused",
+      "version": "10.01.tail_stream",
+      "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/",
+      "origin": "dist/mat_mul_v3/10.01.tail_stream",
+      "rsi_receipt": "tasks/a5-linear-78703/history/00000226.json",
+      "files": [
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.cpp",
+          "sha256": "ee4643e5765db9ae2361cf5dd832c61e12ab73cd550693ec879ff657df1e4148",
+          "bytes": 37137
+        },
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_host/op_tiling/arch35/matmul_v3_basic_aswt_tiling.h",
+          "sha256": "aa0507b154dc63e126197cb3147a86795e4143ca2152302b5100943069f8071d",
+          "bytes": 3859
+        },
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_kernel/arch35/mat_mul_gm_order_private.h",
+          "sha256": "78f0024a262fc4054ad75e67a59f23f61a3697152e96bd9cd870d88999884358",
+          "bytes": 31388
+        },
+        {
+          "path": "data/matmul-rsi-source/round-10-11/10.01.tail_stream/op_kernel/arch35/mat_mul_v3.cpp",
+          "sha256": "0c3a5620666a8c060d7488860e85aed79a03d3f03833ce26a0788f84d0c623d0",
+          "bytes": 16928
+        }
+      ]
+    }
+  ]
+}

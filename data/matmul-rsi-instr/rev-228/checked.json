@@ -1,0 +1,938 @@
+{
+  "observed": {
+    "s39427": {
+      "tag": "probeone",
+      "card": 0,
+      "trial": {
+        "id": "s39427",
+        "algorithm": {
+          "mkn": [
+            272,
+            1024,
+            6144
+          ],
+          "dtype": "BF16",
+          "layout": "ND",
+          "flops": 3422552064,
+          "min_bytes": 16482304,
+          "floor_us": 9.05437053968254,
+          "current_us": 16.3345,
+          "model_bound": "compute",
+          "gap_above_noise_us": 7.280129
+        },
+        "code": {
+          "key": 66,
+          "cores": 28,
+          "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance",
+          "workspace": 0,
+          "l1_mnk": [
+            144,
+            224,
+            256
+          ],
+          "l0_mnk": [
+            144,
+            224,
+            64
+          ],
+          "tiles": [
+            2,
+            28
+          ],
+          "nominal_waves": 2,
+          "tail_split": false,
+          "l1_slots": 2,
+          "cache_flag": 0,
+          "multiwave_family": true
+        },
+        "vs_official": "small_loss"
+      },
+      "binary": "2440f362c0c3854eff889cff2e89dcd8462d3a7c4157279d0802049d8b0f1a82",
+      "timing_eligible": false,
+      "PipeTimeline": {
+        "kind": "PipeTimeline",
+        "scope": "sampled_only",
+        "timing_eligible": false,
+        "cores": {
+          "core0.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 14.05697,
+            "active_us": {
+              "SCALAR": 6.69697,
+              "MTE1": 4.041212,
+              "CUBE": 10.092121,
+              "FIXP": 7.021818,
+              "MTE2": 10.96
+            },
+            "cube_internal_gaps_us": 0.489697,
+            "cube_largest_gap_us": 0.317576,
+            "overlap_with_cube_us": {
+              "SCALAR": 3.906666,
+              "MTE1": 3.624848,
+              "FIXP": 6.44303,
+              "MTE2": 8.627273
+            }
+          },
+          "core1.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 12.455758,
+            "active_us": {
+              "SCALAR": 6.632727,
+              "MTE1": 3.898788,
+              "CUBE": 8.981818,
+              "FIXP": 7.10303,
+              "MTE2": 9.181212
+            },
+            "cube_internal_gaps_us": 0.063637,
+            "cube_largest_gap_us": 0.049091,
+            "overlap_with_cube_us": {
+              "SCALAR": 3.973939,
+              "MTE1": 3.704848,
+              "FIXP": 6.35394,
+              "MTE2": 7.630909
+            }
+          },
+          "core2.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 13.07697,
+            "active_us": {
+              "SCALAR": 6.635151,
+              "MTE1": 3.873333,
+              "CUBE": 9.085454,
+              "FIXP": 6.798788,
+              "MTE2": 10.064242
+            },
+            "cube_internal_gaps_us": 0.710303,
+            "cube_largest_gap_us": 0.304242,
+            "overlap_with_cube_us": {
+              "SCALAR": 3.880606,
+              "MTE1": 3.286667,
+              "FIXP": 5.688485,
+              "MTE2": 7.764849
+            }
+          },
+          "core3.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 14.441212,
+            "active_us": {
+              "SCALAR": 7.091515,
+              "MTE1": 4.066667,
+              "CUBE": 9.933333,
+              "FIXP": 7.572121,
+              "MTE2": 10.375152
+            },
+            "cube_internal_gaps_us": 0.298182,
+            "cube_largest_gap_us": 0.298182,
+            "overlap_with_cube_us": {
+              "SCALAR": 4.006667,
+              "MTE1": 3.796364,
+              "FIXP": 6.870909,
+              "MTE2": 8.24303
+            }
+          },
+          "core4.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 12.786061,
+            "active_us": {
+              "SCALAR": 6.915758,
+              "MTE1": 3.873333,
+              "CUBE": 9.085454,
+              "FIXP": 6.524242,
+              "MTE2": 9.653334
+            },
+            "cube_internal_gaps_us": 0.244849,
+            "cube_largest_gap_us": 0.107878,
+            "overlap_with_cube_us": {
+              "SCALAR": 4.02,
+              "MTE1": 3.498182,
+              "FIXP": 6.012121,
+              "MTE2": 7.806061
+            }
+          },
+          "core5.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 10.945455,
+            "active_us": {
+              "SCALAR": 6.798788,
+              "MTE1": 3.24,
+              "CUBE": 6.737576,
+              "MTE2": 8.521818,
+              "FIXP": 5.737576
+            },
+            "cube_internal_gaps_us": 0.98,
+            "cube_largest_gap_us": 0.369091,
+            "overlap_with_cube_us": {
+              "SCALAR": 3.695152,
+              "MTE1": 2.608485,
+              "MTE2": 6.049091,
+              "FIXP": 4.658788
+            }
+          }
+        },
+        "complete_events": 339,
+        "pc_events": 0,
+        "mapped_events": 0,
+        "unknown": 0,
+        "invalid": 0,
+        "log_checked": true,
+        "warnings": [],
+        "instruction_duration_sums_us": [],
+        "trace_sha256": "ea0b0bbc13897daa7f36ca0005db8798e69e3e95d5d552e90598122dd28d88ab"
+      },
+      "InstrTimeline": {
+        "kind": "InstrTimeline",
+        "scope": "sampled_only",
+        "timing_eligible": false,
+        "cores": {
+          "core0.cubecore": {
+            "sampled_mmad_count": 19,
+            "sampled_mmad_us": 5.400606,
+            "sampled_mmad_gaps_us": 8.169697,
+            "observed_span_us": 14.521212,
+            "active_us": {
+              "MTE2": 10.493939,
+              "MTE1": 13.213938,
+              "CUBE": 11.563031,
+              "FIXP": 0.799394
+            },
+            "cube_internal_gaps_us": 2.313939,
+            "cube_largest_gap_us": 1.366666,
+            "overlap_with_cube_us": {
+              "MTE2": 8.703636,
+              "MTE1": 10.611515,
+              "FIXP": 0.335758
+            }
+          },
+          "core1.cubecore": {
+            "sampled_mmad_count": 15,
+            "sampled_mmad_us": 5.633939,
+            "sampled_mmad_gaps_us": 5.058788,
+            "observed_span_us": 12.933334,
+            "active_us": {
+              "MTE2": 9.778182,
+              "MTE1": 11.50606,
+              "CUBE": 10.584243,
+              "FIXP": 5.88303
+            },
+            "cube_internal_gaps_us": 0.381211,
+            "cube_largest_gap_us": 0.37697,
+            "overlap_with_cube_us": {
+              "MTE2": 7.96788,
+              "MTE1": 9.996364,
+              "FIXP": 5.352122
+            }
+          },
+          "core2.cubecore": {
+            "sampled_mmad_count": 15,
+            "sampled_mmad_us": 8.111515,
+            "sampled_mmad_gaps_us": 4.895151,
+            "observed_span_us": 14.898788,
+            "active_us": {
+              "MTE2": 12.621819,
+              "MTE1": 13.531515,
+              "CUBE": 12.803635,
+              "FIXP": 7.235757
+            },
+            "cube_internal_gaps_us": 0.204243,
+            "cube_largest_gap_us": 0.198182,
+            "overlap_with_cube_us": {
+              "MTE2": 11.266666,
+              "MTE1": 12.135757,
+              "FIXP": 6.848484
+            }
+          },
+          "core3.cubecore": {
+            "sampled_mmad_count": 19,
+            "sampled_mmad_us": 7.100606,
+            "sampled_mmad_gaps_us": 5.103031,
+            "observed_span_us": 13.960606,
+            "active_us": {
+              "MTE2": 9.947273,
+              "MTE1": 13.066061,
+              "CUBE": 9.805455,
+              "FIXP": 5.071515
+            },
+            "cube_internal_gaps_us": 2.399394,
+            "cube_largest_gap_us": 0.971515,
+            "overlap_with_cube_us": {
+              "MTE2": 6.933333,
+              "MTE1": 9.29394,
+              "FIXP": 3.833333
+            }
+          },
+          "core4.cubecore": {
+            "sampled_mmad_count": 16,
+            "sampled_mmad_us": 6.769091,
+            "sampled_mmad_gaps_us": 5.267879,
+            "observed_span_us": 14.234546,
+            "active_us": {
+              "MTE2": 11.341213,
+              "MTE1": 12.888486,
+              "CUBE": 8.612121,
+              "FIXP": 6.472727
+            },
+            "cube_internal_gaps_us": 3.698182,
+            "cube_largest_gap_us": 1.206667,
+            "overlap_with_cube_us": {
+              "MTE2": 7.311515,
+              "MTE1": 8.406667,
+              "FIXP": 5.041818
+            }
+          },
+          "core5.cubecore": {
+            "sampled_mmad_count": 14,
+            "sampled_mmad_us": 5.490909,
+            "sampled_mmad_gaps_us": 4.750303,
+            "observed_span_us": 12.372122,
+            "active_us": {
+              "MTE2": 8.733333,
+              "MTE1": 11.638788,
+              "CUBE": 10.038182,
+              "FIXP": 1.466061
+            },
+            "cube_internal_gaps_us": 0.321212,
+            "cube_largest_gap_us": 0.199394,
+            "overlap_with_cube_us": {
+              "MTE2": 7.063636,
+              "MTE1": 9.932728,
+              "FIXP": 1.156363
+            }
+          }
+        },
+        "complete_events": 948,
+        "pc_events": 948,
+        "mapped_events": 0,
+        "unknown": 0,
+        "invalid": 0,
+        "log_checked": true,
+        "warnings": [
+          "no code mapping; do not attribute a source line"
+        ],
+        "instruction_duration_sums_us": [
+          {
+            "pipe": "MTE1",
+            "opcode": "GET_BUF",
+            "sum_us": 81.744242
+          },
+          {
+            "pipe": "MTE2",
+            "opcode": "MOV_OUT_TO_L1_MULTI_ND2NZ",
+            "sum_us": 74.591515
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "GET_BUF",
+            "sum_us": 41.658788
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "MMAD",
+            "sum_us": 38.506667
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "LOAD_L1_TO_L0B_2DV2",
+            "sum_us": 35.638788
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "RLS_BUF",
+            "sum_us": 33.655151
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "LOAD_L1_TO_L0A_2DV2",
+            "sum_us": 32.635758
+          },
+          {
+            "pipe": "FIXP",
+            "opcode": "FIX_L0C_TO_OUT",
+            "sum_us": 26.928485
+          }
+        ],
+        "trace_sha256": "610410d396965af58906df89b2e421c8ce9b4ff916d1477c768f8c97b196d730"
+      }
+    },
+    "s39050": {
+      "tag": "probethree",
+      "card": 1,
+      "trial": {
+        "id": "s39050",
+        "algorithm": {
+          "mkn": [
+            268,
+            1536,
+            8192
+          ],
+          "dtype": "BF16",
+          "layout": "ND",
+          "flops": 6744440832,
+          "min_bytes": 30380032,
+          "floor_us": 17.842436063492062,
+          "current_us": 27.027250000000002,
+          "model_bound": "compute",
+          "gap_above_noise_us": 9.184814
+        },
+        "code": {
+          "key": 66,
+          "cores": 28,
+          "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance",
+          "workspace": 0,
+          "l1_mnk": [
+            144,
+            256,
+            256
+          ],
+          "l0_mnk": [
+            144,
+            256,
+            64
+          ],
+          "tiles": [
+            2,
+            32
+          ],
+          "nominal_waves": 3,
+          "tail_split": true,
+          "l1_slots": 2,
+          "cache_flag": 0,
+          "multiwave_family": true
+        },
+        "vs_official": "small_loss"
+      },
+      "binary": "2440f362c0c3854eff889cff2e89dcd8462d3a7c4157279d0802049d8b0f1a82",
+      "timing_eligible": false,
+      "PipeTimeline": {
+        "kind": "PipeTimeline",
+        "scope": "sampled_only",
+        "timing_eligible": false,
+        "cores": {
+          "core0.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 25.001212,
+            "active_us": {
+              "SCALAR": 13.380606,
+              "MTE1": 9.143636,
+              "MTE2": 21.728485,
+              "FIXP": 9.620606,
+              "CUBE": 20.650909
+            },
+            "cube_internal_gaps_us": 1.357577,
+            "cube_largest_gap_us": 0.347274,
+            "overlap_with_cube_us": {
+              "SCALAR": 10.246667,
+              "MTE1": 8.535755,
+              "MTE2": 19.011515,
+              "FIXP": 8.764243
+            }
+          },
+          "core1.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 23.418787,
+            "active_us": {
+              "SCALAR": 13.434545,
+              "MTE1": 8.910909,
+              "FIXP": 8.992727,
+              "MTE2": 20.567272,
+              "CUBE": 19.061819
+            },
+            "cube_internal_gaps_us": 1.362424,
+            "cube_largest_gap_us": 0.350908,
+            "overlap_with_cube_us": {
+              "SCALAR": 10.234545,
+              "MTE1": 8.3,
+              "FIXP": 8.126062,
+              "MTE2": 17.922426
+            }
+          },
+          "core2.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 23.538182,
+            "active_us": {
+              "SCALAR": 13.552727,
+              "MTE1": 8.910909,
+              "FIXP": 8.996364,
+              "MTE2": 20.596364,
+              "CUBE": 19.068485
+            },
+            "cube_internal_gaps_us": 1.36,
+            "cube_largest_gap_us": 0.359394,
+            "overlap_with_cube_us": {
+              "SCALAR": 10.227272,
+              "MTE1": 8.304239,
+              "FIXP": 8.143638,
+              "MTE2": 17.945455
+            }
+          },
+          "core3.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 24.98,
+            "active_us": {
+              "SCALAR": 13.355151,
+              "MTE1": 9.143636,
+              "MTE2": 21.643636,
+              "FIXP": 9.589697,
+              "CUBE": 20.643031
+            },
+            "cube_internal_gaps_us": 1.36303,
+            "cube_largest_gap_us": 0.36909,
+            "overlap_with_cube_us": {
+              "SCALAR": 10.224847,
+              "MTE1": 8.522424,
+              "MTE2": 18.921818,
+              "FIXP": 8.737577
+            }
+          },
+          "core4.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 22.98,
+            "active_us": {
+              "SCALAR": 13.069697,
+              "MTE1": 8.910909,
+              "FIXP": 8.826667,
+              "MTE2": 20.501212,
+              "CUBE": 19.069696
+            },
+            "cube_internal_gaps_us": 1.278789,
+            "cube_largest_gap_us": 0.347274,
+            "overlap_with_cube_us": {
+              "SCALAR": 10.235757,
+              "MTE1": 8.313335,
+              "FIXP": 8.038181,
+              "MTE2": 17.924243
+            }
+          },
+          "core5.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 18.198788,
+            "active_us": {
+              "SCALAR": 9.021818,
+              "MTE1": 6.358181,
+              "FIXP": 6.661818,
+              "MTE2": 14.719394,
+              "CUBE": 15.245455
+            },
+            "cube_internal_gaps_us": 0.0,
+            "cube_largest_gap_us": 0,
+            "overlap_with_cube_us": {
+              "SCALAR": 6.47697,
+              "MTE1": 6.213939,
+              "FIXP": 6.286667,
+              "MTE2": 13.277576
+            }
+          }
+        },
+        "complete_events": 717,
+        "pc_events": 0,
+        "mapped_events": 0,
+        "unknown": 0,
+        "invalid": 0,
+        "log_checked": true,
+        "warnings": [],
+        "instruction_duration_sums_us": [],
+        "trace_sha256": "2c6ca6e1ad43c9d422dd1f44dbde445e869d5e5cd00068e39bfadcc83821dc80"
+      },
+      "InstrTimeline": {
+        "kind": "InstrTimeline",
+        "scope": "sampled_only",
+        "timing_eligible": false,
+        "cores": {
+          "core0.cubecore": {
+            "sampled_mmad_count": 43,
+            "sampled_mmad_us": 16.89697,
+            "sampled_mmad_gaps_us": 9.696364,
+            "observed_span_us": 28.242425,
+            "active_us": {
+              "MTE2": 22.617577,
+              "MTE1": 27.769698,
+              "CUBE": 24.140001,
+              "FIXP": 1.926667
+            },
+            "cube_internal_gaps_us": 2.453939,
+            "cube_largest_gap_us": 0.943636,
+            "overlap_with_cube_us": {
+              "MTE2": 19.462426,
+              "MTE1": 23.989094,
+              "FIXP": 1.925454
+            }
+          },
+          "core1.cubecore": {
+            "sampled_mmad_count": 34,
+            "sampled_mmad_us": 12.752121,
+            "sampled_mmad_gaps_us": 11.753334,
+            "observed_span_us": 26.323636,
+            "active_us": {
+              "MTE2": 22.388486,
+              "MTE1": 25.557574,
+              "CUBE": 22.26909,
+              "FIXP": 1.917576
+            },
+            "cube_internal_gaps_us": 2.483031,
+            "cube_largest_gap_us": 0.976363,
+            "overlap_with_cube_us": {
+              "MTE2": 18.344243,
+              "MTE1": 21.818179,
+              "FIXP": 1.768485
+            }
+          },
+          "core2.cubecore": {
+            "sampled_mmad_count": 34,
+            "sampled_mmad_us": 14.306061,
+            "sampled_mmad_gaps_us": 9.803031,
+            "observed_span_us": 25.831516,
+            "active_us": {
+              "MTE2": 19.342425,
+              "MTE1": 25.227879,
+              "CUBE": 22.219394,
+              "FIXP": 15.007879
+            },
+            "cube_internal_gaps_us": 1.890303,
+            "cube_largest_gap_us": 0.933333,
+            "overlap_with_cube_us": {
+              "MTE2": 15.886063,
+              "MTE1": 22.074546,
+              "FIXP": 14.518789
+            }
+          },
+          "core3.cubecore": {
+            "sampled_mmad_count": 39,
+            "sampled_mmad_us": 9.201212,
+            "sampled_mmad_gaps_us": 16.583031,
+            "observed_span_us": 27.648485,
+            "active_us": {
+              "MTE2": 23.86606,
+              "MTE1": 26.744849,
+              "CUBE": 24.559998,
+              "FIXP": 2.079394
+            },
+            "cube_internal_gaps_us": 1.224849,
+            "cube_largest_gap_us": 0.965455,
+            "overlap_with_cube_us": {
+              "MTE2": 20.930907,
+              "MTE1": 24.13515,
+              "FIXP": 1.935758
+            }
+          },
+          "core4.cubecore": {
+            "sampled_mmad_count": 37,
+            "sampled_mmad_us": 13.34,
+            "sampled_mmad_gaps_us": 12.075758,
+            "observed_span_us": 27.036363,
+            "active_us": {
+              "MTE2": 22.047272,
+              "MTE1": 26.154544,
+              "CUBE": 24.299394,
+              "FIXP": 6.956364
+            },
+            "cube_internal_gaps_us": 1.233939,
+            "cube_largest_gap_us": 0.29212,
+            "overlap_with_cube_us": {
+              "MTE2": 19.323032,
+              "MTE1": 23.750304,
+              "FIXP": 6.479395
+            }
+          },
+          "core5.cubecore": {
+            "sampled_mmad_count": 27,
+            "sampled_mmad_us": 8.730303,
+            "sampled_mmad_gaps_us": 10.023636,
+            "observed_span_us": 19.765455,
+            "active_us": {
+              "MTE2": 17.103031,
+              "MTE1": 18.689697,
+              "CUBE": 16.54606,
+              "FIXP": 2.149091
+            },
+            "cube_internal_gaps_us": 2.209091,
+            "cube_largest_gap_us": 0.97394,
+            "overlap_with_cube_us": {
+              "MTE2": 15.121818,
+              "MTE1": 16.094545,
+              "FIXP": 1.346061
+            }
+          }
+        },
+        "complete_events": 2039,
+        "pc_events": 2039,
+        "mapped_events": 0,
+        "unknown": 0,
+        "invalid": 0,
+        "log_checked": true,
+        "warnings": [
+          "no code mapping; do not attribute a source line"
+        ],
+        "instruction_duration_sums_us": [
+          {
+            "pipe": "MTE1",
+            "opcode": "RLS_BUF",
+            "sum_us": 159.830303
+          },
+          {
+            "pipe": "MTE2",
+            "opcode": "MOV_OUT_TO_L1_MULTI_ND2NZ",
+            "sum_us": 143.78909
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "GET_BUF",
+            "sum_us": 136.74303
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "LOAD_L1_TO_L0A_2DV2",
+            "sum_us": 82.629697
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "RLS_BUF",
+            "sum_us": 82.621818
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "MMAD",
+            "sum_us": 75.226667
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "GET_BUF",
+            "sum_us": 72.430303
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "LOAD_L1_TO_L0B_2DV2",
+            "sum_us": 69.934545
+          }
+        ],
+        "trace_sha256": "ee569f85a2d7407fd73806536f164d8db013a4cc496fa5da67597a7a7b927d7d"
+      }
+    },
+    "s06011": {
+      "tag": "probetwo",
+      "card": 1,
+      "trial": {
+        "id": "s06011",
+        "algorithm": {
+          "mkn": [
+            39,
+            4096,
+            4
+          ],
+          "dtype": "BF16",
+          "layout": "ND",
+          "flops": 1277952,
+          "min_bytes": 352568,
+          "floor_us": 0.088142,
+          "current_us": 3.42125,
+          "model_bound": "memory",
+          "gap_above_noise_us": 3.333108
+        },
+        "code": {
+          "key": 66,
+          "cores": 3,
+          "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance",
+          "workspace": 0,
+          "l1_mnk": [
+            16,
+            16,
+            2048
+          ],
+          "l0_mnk": [
+            16,
+            16,
+            1024
+          ],
+          "tiles": [
+            3,
+            1
+          ],
+          "nominal_waves": 1,
+          "tail_split": false,
+          "l1_slots": 2,
+          "cache_flag": 0,
+          "multiwave_family": false
+        },
+        "vs_official": "small_gain"
+      },
+      "binary": "2440f362c0c3854eff889cff2e89dcd8462d3a7c4157279d0802049d8b0f1a82",
+      "timing_eligible": false,
+      "PipeTimeline": {
+        "kind": "PipeTimeline",
+        "scope": "sampled_only",
+        "timing_eligible": false,
+        "cores": {
+          "core0.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 2.846061,
+            "active_us": {
+              "SCALAR": 2.12303,
+              "MTE1": 0.660606,
+              "MTE2": 1.150909,
+              "CUBE": 0.637576,
+              "FIXP": 0.941212
+            },
+            "cube_internal_gaps_us": 0.165455,
+            "cube_largest_gap_us": 0.165455,
+            "overlap_with_cube_us": {
+              "SCALAR": 0.136364,
+              "MTE1": 0.309697,
+              "MTE2": 0.293333,
+              "FIXP": 0.637576
+            }
+          },
+          "core3.cubecore": {
+            "sampled_mmad_count": null,
+            "sampled_mmad_us": null,
+            "sampled_mmad_gaps_us": null,
+            "observed_span_us": 2.4,
+            "active_us": {
+              "MTE2": 0.786667,
+              "MTE1": 0.660606,
+              "CUBE": 0.637576,
+              "SCALAR": 2.006061,
+              "FIXP": 0.612121
+            },
+            "cube_internal_gaps_us": 0.110303,
+            "cube_largest_gap_us": 0.110303,
+            "overlap_with_cube_us": {
+              "MTE2": 0.246061,
+              "MTE1": 0.371515,
+              "SCALAR": 0.318788,
+              "FIXP": 0.438788
+            }
+          }
+        },
+        "complete_events": 15,
+        "pc_events": 0,
+        "mapped_events": 0,
+        "unknown": 0,
+        "invalid": 0,
+        "log_checked": true,
+        "warnings": [],
+        "instruction_duration_sums_us": [],
+        "trace_sha256": "35c1d43b758c55796532a62d1ca0a8e8fa52d14d564b3f6e3ae3e7d38b6736ac"
+      },
+      "InstrTimeline": {
+        "kind": "InstrTimeline",
+        "scope": "sampled_only",
+        "timing_eligible": false,
+        "cores": {
+          "core0.cubecore": {
+            "sampled_mmad_count": 3,
+            "sampled_mmad_us": 0.478182,
+            "sampled_mmad_gaps_us": 0.436364,
+            "observed_span_us": 1.288485,
+            "active_us": {
+              "MTE2": 0.684848,
+              "CUBE": 0.911515,
+              "MTE1": 0.768485,
+              "FIXP": 0.890909
+            },
+            "cube_internal_gaps_us": 0.004242,
+            "cube_largest_gap_us": 0.000606,
+            "overlap_with_cube_us": {
+              "MTE2": 0.352121,
+              "MTE1": 0.743636,
+              "FIXP": 0.854546
+            }
+          },
+          "core3.cubecore": {
+            "sampled_mmad_count": 2,
+            "sampled_mmad_us": 0.330303,
+            "sampled_mmad_gaps_us": 0.032727,
+            "observed_span_us": 0.692727,
+            "active_us": {
+              "MTE2": 0.278788,
+              "MTE1": 0.192727,
+              "CUBE": 0.333333
+            },
+            "cube_internal_gaps_us": 0.031515,
+            "cube_largest_gap_us": 0.030909,
+            "overlap_with_cube_us": {
+              "MTE2": 0.0,
+              "MTE1": 0.167273
+            }
+          }
+        },
+        "complete_events": 32,
+        "pc_events": 32,
+        "mapped_events": 0,
+        "unknown": 0,
+        "invalid": 0,
+        "log_checked": true,
+        "warnings": [
+          "no code mapping; do not attribute a source line"
+        ],
+        "instruction_duration_sums_us": [
+          {
+            "pipe": "MTE2",
+            "opcode": "MOV_OUT_TO_L1_MULTI_ND2NZ",
+            "sum_us": 0.959394
+          },
+          {
+            "pipe": "FIXP",
+            "opcode": "FIX_L0C_TO_OUT",
+            "sum_us": 0.890909
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "MMAD",
+            "sum_us": 0.808485
+          },
+          {
+            "pipe": "CUBE",
+            "opcode": "GET_BUF",
+            "sum_us": 0.599394
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "GET_BUF",
+            "sum_us": 0.384242
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "LOAD_L1_TO_L0A_2DV2",
+            "sum_us": 0.287273
+          },
+          {
+            "pipe": "MTE1",
+            "opcode": "LOAD_L1_TO_L0B_2DV2",
+            "sum_us": 0.287273
+          },
+          {
+            "pipe": "MTE2",
+            "opcode": "GET_BUF",
+            "sum_us": 0.003636
+          }
+        ],
+        "trace_sha256": "e53b9276768a40e41812c0c165007da29f3b35b2aaa75da718b26d81ff2a3dd2"
+      }
+    }
+  },
+  "device_s": 520
+}

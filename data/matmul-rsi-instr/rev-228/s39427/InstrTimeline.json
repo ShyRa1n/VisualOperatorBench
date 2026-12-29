@@ -1,0 +1,201 @@
+{
+  "kind": "InstrTimeline",
+  "scope": "sampled_only",
+  "timing_eligible": false,
+  "cores": {
+    "core0.cubecore": {
+      "observed_span_us": 14.521212,
+      "active_us": {
+        "MTE2": 10.493939,
+        "MTE1": 13.213938,
+        "CUBE": 11.563031,
+        "FIXP": 0.799394
+      },
+      "cube_internal_gaps_us": 2.313939,
+      "cube_largest_gap_us": 1.366666,
+      "overlap_with_cube_us": {
+        "MTE2": 8.703636,
+        "MTE1": 10.611515,
+        "FIXP": 0.335758
+      }
+    },
+    "core1.cubecore": {
+      "observed_span_us": 12.933334,
+      "active_us": {
+        "MTE2": 9.778182,
+        "MTE1": 11.50606,
+        "CUBE": 10.584243,
+        "FIXP": 5.88303
+      },
+      "cube_internal_gaps_us": 0.381211,
+      "cube_largest_gap_us": 0.37697,
+      "overlap_with_cube_us": {
+        "MTE2": 7.96788,
+        "MTE1": 9.996364,
+        "FIXP": 5.352122
+      }
+    },
+    "core2.cubecore": {
+      "observed_span_us": 14.898788,
+      "active_us": {
+        "MTE2": 12.621819,
+        "MTE1": 13.531515,
+        "CUBE": 12.803635,
+        "FIXP": 7.235757
+      },
+      "cube_internal_gaps_us": 0.204243,
+      "cube_largest_gap_us": 0.198182,
+      "overlap_with_cube_us": {
+        "MTE2": 11.266666,
+        "MTE1": 12.135757,
+        "FIXP": 6.848484
+      }
+    },
+    "core3.cubecore": {
+      "observed_span_us": 13.960606,
+      "active_us": {
+        "MTE2": 9.947273,
+        "MTE1": 13.066061,
+        "CUBE": 9.805455,
+        "FIXP": 5.071515
+      },
+      "cube_internal_gaps_us": 2.399394,
+      "cube_largest_gap_us": 0.971515,
+      "overlap_with_cube_us": {
+        "MTE2": 6.933333,
+        "MTE1": 9.29394,
+        "FIXP": 3.833333
+      }
+    },
+    "core4.cubecore": {
+      "observed_span_us": 14.234546,
+      "active_us": {
+        "MTE2": 11.341213,
+        "MTE1": 12.888486,
+        "CUBE": 8.612121,
+        "FIXP": 6.472727
+      },
+      "cube_internal_gaps_us": 3.698182,
+      "cube_largest_gap_us": 1.206667,
+      "overlap_with_cube_us": {
+        "MTE2": 7.311515,
+        "MTE1": 8.406667,
+        "FIXP": 5.041818
+      }
+    },
+    "core5.cubecore": {
+      "observed_span_us": 12.372122,
+      "active_us": {
+        "MTE2": 8.733333,
+        "MTE1": 11.638788,
+        "CUBE": 10.038182,
+        "FIXP": 1.466061
+      },
+      "cube_internal_gaps_us": 0.321212,
+      "cube_largest_gap_us": 0.199394,
+      "overlap_with_cube_us": {
+        "MTE2": 7.063636,
+        "MTE1": 9.932728,
+        "FIXP": 1.156363
+      }
+    }
+  },
+  "complete_events": 948,
+  "pc_events": 948,
+  "mapped_events": 0,
+  "unknown": 0,
+  "invalid": 0,
+  "log_checked": true,
+  "warnings": [
+    "no code mapping; do not attribute a source line"
+  ],
+  "instruction_duration_sums_us": [
+    {
+      "pipe": "MTE1",
+      "opcode": "GET_BUF",
+      "sum_us": 81.744242
+    },
+    {
+      "pipe": "MTE2",
+      "opcode": "MOV_OUT_TO_L1_MULTI_ND2NZ",
+      "sum_us": 74.591515
+    },
+    {
+      "pipe": "CUBE",
+      "opcode": "GET_BUF",
+      "sum_us": 41.658788
+    },
+    {
+      "pipe": "CUBE",
+      "opcode": "MMAD",
+      "sum_us": 38.506667
+    },
+    {
+      "pipe": "MTE1",
+      "opcode": "LOAD_L1_TO_L0B_2DV2",
+      "sum_us": 35.638788
+    },
+    {
+      "pipe": "CUBE",
+      "opcode": "RLS_BUF",
+      "sum_us": 33.655151
+    },
+    {
+      "pipe": "MTE1",
+      "opcode": "LOAD_L1_TO_L0A_2DV2",
+      "sum_us": 32.635758
+    },
+    {
+      "pipe": "FIXP",
+      "opcode": "FIX_L0C_TO_OUT",
+      "sum_us": 26.928485
+    }
+  ],
+  "shape": "s39427",
+  "kernel_sha256": "2440f362c0c3854eff889cff2e89dcd8462d3a7c4157279d0802049d8b0f1a82",
+  "trace_sha256": "610410d396965af58906df89b2e421c8ce9b4ff916d1477c768f8c97b196d730",
+  "expected": {
+    "id": "s39427",
+    "algorithm": {
+      "mkn": [
+        272,
+        1024,
+        6144
+      ],
+      "dtype": "BF16",
+      "layout": "ND",
+      "flops": 3422552064,
+      "min_bytes": 16482304,
+      "floor_us": 9.05437053968254,
+      "current_us": 16.3345,
+      "model_bound": "compute",
+      "gap_above_noise_us": 7.280129
+    },
+    "code": {
+      "key": 66,
+      "cores": 28,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance",
+      "workspace": 0,
+      "l1_mnk": [
+        144,
+        224,
+        256
+      ],
+      "l0_mnk": [
+        144,
+        224,
+        64
+      ],
+      "tiles": [
+        2,
+        28
+      ],
+      "nominal_waves": 2,
+      "tail_split": false,
+      "l1_slots": 2,
+      "cache_flag": 0,
+      "multiwave_family": true
+    },
+    "vs_official": "small_loss"
+  }
+}

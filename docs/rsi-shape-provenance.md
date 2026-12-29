@@ -99,3 +99,9 @@ It must not copy an end-to-end `us` value into an operator curve or replace an R
 - Mark unresolved rows as `pending` or leave them unmapped. Do not infer IDs from sorted row order or from an `M` value.
 - Run `python3 scripts/validate_rsi.py data/rsi.json --update-version` after a data change.
 - A source commit change requires a new mapping snapshot and a new review.
+
+## RSI implementation and instruction artifacts
+
+The per-round best implementation snapshots are indexed separately from shape mappings in [`data/matmul-rsi-source/manifest.json`](../data/matmul-rsi-source/manifest.json). The files are copied from the retained RSI candidates and carry SHA-256 values. Rounds that did not replace the retained implementation are marked `reused` and point to the same source directory.
+
+Instruction evidence is indexed in [`data/matmul-rsi-instr/manifest.json`](../data/matmul-rsi-instr/manifest.json). A round is `measured` only when a retained `PipeTimeline` and `InstrTimeline` capture is present. Rounds 1–11 currently have no retained instruction capture and are marked `unmeasured`. The round-12 capture is diagnostic and has no source-line attribution, so it cannot be used as a formal timing score.

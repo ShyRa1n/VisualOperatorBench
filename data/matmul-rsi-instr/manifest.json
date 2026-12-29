@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "description": "msprof PipeTimeline and InstrTimeline artifacts associated with RSI rounds.",
+  "commands": {
+    "pipe": "msprof op --aic-metrics=PipeTimeline --kernel-name=\"MatMulV3*\" --launch-count=1 --output=./artifacts/pipe ./regress diagcase.csv --device 0",
+    "instruction": "msprof op --aic-metrics=InstrTimeline --instr-timeline-pipe=\"mte2|mte1|cube|fixp\" --kernel-name=\"MatMulV3*\" --launch-count=1 --output=./artifacts/instr ./regress diagcase.csv --device 0"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 2,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 3,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 4,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 5,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 6,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 7,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 8,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 9,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 10,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 11,
+      "status": "unmeasured",
+      "path": null,
+      "note": "No InstrTimeline/PipeTimeline capture retained for this round."
+    },
+    {
+      "round": 12,
+      "status": "measured",
+      "path": "data/matmul-rsi-instr/rev-228/",
+      "revision": 228,
+      "profiler": "msopprof 26.3.0",
+      "cann": "9.3.0.P253",
+      "samples": [
+        {
+          "id": "s39427",
+          "path": "data/matmul-rsi-instr/rev-228/s39427/",
+          "pipe_events": 339,
+          "instr_events": 948,
+          "pc_events": 948,
+          "crc_status": "paired CRC matched",
+          "files": [
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39427/InstrTimeline.json",
+              "sha256": "e5e840b98b6b0c19516b5262030b59f662ee3314ea6a7de639ac905a207f71bb",
+              "bytes": 4741
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39427/PipeTimeline.json",
+              "sha256": "39ca155d75d7577a70d730f030cfbdb1e6b1ad05d65afd07ae096ed3cd259080",
+              "bytes": 3914
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39427/plan.json",
+              "sha256": "ed0496af94139fc226c94436ef9b16412eeff6dba60408588b15340aa5ef8dc8",
+              "bytes": 208
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39427/s39427-InstrTimeline.json.gz",
+              "sha256": "81322e3540071c037e7b0a05d9d3ee87805607334df45fde24fa5ba0b1316b46",
+              "bytes": 22246
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39427/s39427-PipeTimeline.json.gz",
+              "sha256": "2f09a5d76fcc566cdbad8b9d95321259c4287f668736b3dd63a74bebd659a0ff",
+              "bytes": 5961
+            }
+          ]
+        },
+        {
+          "id": "s39050",
+          "path": "data/matmul-rsi-instr/rev-228/s39050/",
+          "pipe_events": 717,
+          "instr_events": 2039,
+          "pc_events": 2039,
+          "crc_status": "paired CRC matched",
+          "files": [
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39050/InstrTimeline.json",
+              "sha256": "b3516518d83151f83f399e6b05b68d58bbcf157f73536bfcf44d74505256e427",
+              "bytes": 5427
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39050/PipeTimeline.json",
+              "sha256": "a8d1feb4dbdc76820af8d4856ac1fc656aefeb98a54fc2350a77276a20387304",
+              "bytes": 4855
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39050/plan.json",
+              "sha256": "d60909b86a71296c1667bd37f60bc22a5bf1866bc7982a2f6210da948f864e82",
+              "bytes": 210
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39050/s39050-InstrTimeline.json.gz",
+              "sha256": "76335fe003462e77a2c49b72994172b0d7a4fa241e67f7080f6aa74e6ceb3fcf",
+              "bytes": 47684
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s39050/s39050-PipeTimeline.json.gz",
+              "sha256": "1806f78dc3295387e653481ae3d20a47a60621c98813ed101e4a91af915514b5",
+              "bytes": 11796
+            }
+          ]
+        },
+        {
+          "id": "s06011",
+          "path": "data/matmul-rsi-instr/rev-228/s06011/",
+          "pipe_events": 15,
+          "instr_events": 32,
+          "pc_events": 32,
+          "crc_status": "paired CRC matched",
+          "files": [
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s06011/InstrTimeline.json",
+              "sha256": "e7a4957f57eee5ac50ae85534ef6d83a56b50da2f174fd06c3736ac76c57c92d",
+              "bytes": 3201
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s06011/PipeTimeline.json",
+              "sha256": "40ca4b404f043f74c3f2313a32e01a536c0a3e8b5f19fccdb4162cf56cb5871e",
+              "bytes": 2514
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s06011/plan.json",
+              "sha256": "b348cebb1c7116506d91f4cd27bc02f0eb318e70c40e2be22eeb64366b13e075",
+              "bytes": 208
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s06011/s06011-InstrTimeline.json.gz",
+              "sha256": "10b47f60d323e1171aabcf66ad580a09bf0d505b9a8a00bab66065dd456ff953",
+              "bytes": 1127
+            },
+            {
+              "path": "data/matmul-rsi-instr/rev-228/s06011/s06011-PipeTimeline.json.gz",
+              "sha256": "3cdde101cb086f42415a656abb80459f7b4ffee7839f8633eb335e636061f846",
+              "bytes": 589
+            }
+          ]
+        }
+      ],
+      "note": "Diagnostic capture only. No source-line mapping and not a formal timing qualification."
+    }
+  ]
+}

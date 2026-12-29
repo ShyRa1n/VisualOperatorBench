@@ -1,0 +1,141 @@
+{
+  "kind": "InstrTimeline",
+  "scope": "sampled_only",
+  "timing_eligible": false,
+  "cores": {
+    "core0.cubecore": {
+      "sampled_mmad_count": 3,
+      "sampled_mmad_us": 0.478182,
+      "sampled_mmad_gaps_us": 0.436364,
+      "observed_span_us": 1.288485,
+      "active_us": {
+        "MTE2": 0.684848,
+        "CUBE": 0.911515,
+        "MTE1": 0.768485,
+        "FIXP": 0.890909
+      },
+      "cube_internal_gaps_us": 0.004242,
+      "cube_largest_gap_us": 0.000606,
+      "overlap_with_cube_us": {
+        "MTE2": 0.352121,
+        "MTE1": 0.743636,
+        "FIXP": 0.854546
+      }
+    },
+    "core3.cubecore": {
+      "sampled_mmad_count": 2,
+      "sampled_mmad_us": 0.330303,
+      "sampled_mmad_gaps_us": 0.032727,
+      "observed_span_us": 0.692727,
+      "active_us": {
+        "MTE2": 0.278788,
+        "MTE1": 0.192727,
+        "CUBE": 0.333333
+      },
+      "cube_internal_gaps_us": 0.031515,
+      "cube_largest_gap_us": 0.030909,
+      "overlap_with_cube_us": {
+        "MTE2": 0.0,
+        "MTE1": 0.167273
+      }
+    }
+  },
+  "complete_events": 32,
+  "pc_events": 32,
+  "mapped_events": 0,
+  "unknown": 0,
+  "invalid": 0,
+  "log_checked": true,
+  "warnings": [
+    "no code mapping; do not attribute a source line"
+  ],
+  "instruction_duration_sums_us": [
+    {
+      "pipe": "MTE2",
+      "opcode": "MOV_OUT_TO_L1_MULTI_ND2NZ",
+      "sum_us": 0.959394
+    },
+    {
+      "pipe": "FIXP",
+      "opcode": "FIX_L0C_TO_OUT",
+      "sum_us": 0.890909
+    },
+    {
+      "pipe": "CUBE",
+      "opcode": "MMAD",
+      "sum_us": 0.808485
+    },
+    {
+      "pipe": "CUBE",
+      "opcode": "GET_BUF",
+      "sum_us": 0.599394
+    },
+    {
+      "pipe": "MTE1",
+      "opcode": "GET_BUF",
+      "sum_us": 0.384242
+    },
+    {
+      "pipe": "MTE1",
+      "opcode": "LOAD_L1_TO_L0A_2DV2",
+      "sum_us": 0.287273
+    },
+    {
+      "pipe": "MTE1",
+      "opcode": "LOAD_L1_TO_L0B_2DV2",
+      "sum_us": 0.287273
+    },
+    {
+      "pipe": "MTE2",
+      "opcode": "GET_BUF",
+      "sum_us": 0.003636
+    }
+  ],
+  "shape": "s06011",
+  "kernel_sha256": "2440f362c0c3854eff889cff2e89dcd8462d3a7c4157279d0802049d8b0f1a82",
+  "trace_sha256": "e53b9276768a40e41812c0c165007da29f3b35b2aaa75da718b26d81ff2a3dd2",
+  "expected": {
+    "id": "s06011",
+    "algorithm": {
+      "mkn": [
+        39,
+        4096,
+        4
+      ],
+      "dtype": "BF16",
+      "layout": "ND",
+      "flops": 1277952,
+      "min_bytes": 352568,
+      "floor_us": 0.088142,
+      "current_us": 3.42125,
+      "model_bound": "memory",
+      "gap_above_noise_us": 3.333108
+    },
+    "code": {
+      "key": 66,
+      "cores": 3,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance",
+      "workspace": 0,
+      "l1_mnk": [
+        16,
+        16,
+        2048
+      ],
+      "l0_mnk": [
+        16,
+        16,
+        1024
+      ],
+      "tiles": [
+        3,
+        1
+      ],
+      "nominal_waves": 1,
+      "tail_split": false,
+      "l1_slots": 2,
+      "cache_flag": 0,
+      "multiwave_family": false
+    },
+    "vs_official": "small_gain"
+  }
+}

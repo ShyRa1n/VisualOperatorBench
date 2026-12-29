@@ -1,0 +1,188 @@
+{
+  "kind": "PipeTimeline",
+  "scope": "sampled_only",
+  "timing_eligible": false,
+  "cores": {
+    "core0.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 25.001212,
+      "active_us": {
+        "SCALAR": 13.380606,
+        "MTE1": 9.143636,
+        "MTE2": 21.728485,
+        "FIXP": 9.620606,
+        "CUBE": 20.650909
+      },
+      "cube_internal_gaps_us": 1.357577,
+      "cube_largest_gap_us": 0.347274,
+      "overlap_with_cube_us": {
+        "SCALAR": 10.246667,
+        "MTE1": 8.535755,
+        "MTE2": 19.011515,
+        "FIXP": 8.764243
+      }
+    },
+    "core1.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 23.418787,
+      "active_us": {
+        "SCALAR": 13.434545,
+        "MTE1": 8.910909,
+        "FIXP": 8.992727,
+        "MTE2": 20.567272,
+        "CUBE": 19.061819
+      },
+      "cube_internal_gaps_us": 1.362424,
+      "cube_largest_gap_us": 0.350908,
+      "overlap_with_cube_us": {
+        "SCALAR": 10.234545,
+        "MTE1": 8.3,
+        "FIXP": 8.126062,
+        "MTE2": 17.922426
+      }
+    },
+    "core2.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 23.538182,
+      "active_us": {
+        "SCALAR": 13.552727,
+        "MTE1": 8.910909,
+        "FIXP": 8.996364,
+        "MTE2": 20.596364,
+        "CUBE": 19.068485
+      },
+      "cube_internal_gaps_us": 1.36,
+      "cube_largest_gap_us": 0.359394,
+      "overlap_with_cube_us": {
+        "SCALAR": 10.227272,
+        "MTE1": 8.304239,
+        "FIXP": 8.143638,
+        "MTE2": 17.945455
+      }
+    },
+    "core3.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 24.98,
+      "active_us": {
+        "SCALAR": 13.355151,
+        "MTE1": 9.143636,
+        "MTE2": 21.643636,
+        "FIXP": 9.589697,
+        "CUBE": 20.643031
+      },
+      "cube_internal_gaps_us": 1.36303,
+      "cube_largest_gap_us": 0.36909,
+      "overlap_with_cube_us": {
+        "SCALAR": 10.224847,
+        "MTE1": 8.522424,
+        "MTE2": 18.921818,
+        "FIXP": 8.737577
+      }
+    },
+    "core4.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 22.98,
+      "active_us": {
+        "SCALAR": 13.069697,
+        "MTE1": 8.910909,
+        "FIXP": 8.826667,
+        "MTE2": 20.501212,
+        "CUBE": 19.069696
+      },
+      "cube_internal_gaps_us": 1.278789,
+      "cube_largest_gap_us": 0.347274,
+      "overlap_with_cube_us": {
+        "SCALAR": 10.235757,
+        "MTE1": 8.313335,
+        "FIXP": 8.038181,
+        "MTE2": 17.924243
+      }
+    },
+    "core5.cubecore": {
+      "sampled_mmad_count": null,
+      "sampled_mmad_us": null,
+      "sampled_mmad_gaps_us": null,
+      "observed_span_us": 18.198788,
+      "active_us": {
+        "SCALAR": 9.021818,
+        "MTE1": 6.358181,
+        "FIXP": 6.661818,
+        "MTE2": 14.719394,
+        "CUBE": 15.245455
+      },
+      "cube_internal_gaps_us": 0.0,
+      "cube_largest_gap_us": 0,
+      "overlap_with_cube_us": {
+        "SCALAR": 6.47697,
+        "MTE1": 6.213939,
+        "FIXP": 6.286667,
+        "MTE2": 13.277576
+      }
+    }
+  },
+  "complete_events": 717,
+  "pc_events": 0,
+  "mapped_events": 0,
+  "unknown": 0,
+  "invalid": 0,
+  "log_checked": true,
+  "warnings": [],
+  "instruction_duration_sums_us": [],
+  "shape": "s39050",
+  "kernel_sha256": "2440f362c0c3854eff889cff2e89dcd8462d3a7c4157279d0802049d8b0f1a82",
+  "trace_sha256": "2c6ca6e1ad43c9d422dd1f44dbde445e869d5e5cd00068e39bfadcc83821dc80",
+  "expected": {
+    "id": "s39050",
+    "algorithm": {
+      "mkn": [
+        268,
+        1536,
+        8192
+      ],
+      "dtype": "BF16",
+      "layout": "ND",
+      "flops": 6744440832,
+      "min_bytes": 30380032,
+      "floor_us": 17.842436063492062,
+      "current_us": 27.027250000000002,
+      "model_bound": "compute",
+      "gap_above_noise_us": 9.184814
+    },
+    "code": {
+      "key": 66,
+      "cores": 28,
+      "kernel": "MatMulV3_ND_ND_ND_ND_BF16_BF16_BF16_BF16_high_performance",
+      "workspace": 0,
+      "l1_mnk": [
+        144,
+        256,
+        256
+      ],
+      "l0_mnk": [
+        144,
+        256,
+        64
+      ],
+      "tiles": [
+        2,
+        32
+      ],
+      "nominal_waves": 3,
+      "tail_split": true,
+      "l1_slots": 2,
+      "cache_flag": 0,
+      "multiwave_family": true
+    },
+    "vs_official": "small_loss"
+  }
+}
