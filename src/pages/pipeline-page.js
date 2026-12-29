@@ -134,8 +134,25 @@
         document.querySelectorAll('#pipeVerSeg button').forEach(x => x.classList.toggle('active', x === b));
         if (v === 'diff') {
           pipelineView.setCoreViewMode('diff');
+          pipelineView.setAlertVerOverride('AB');
         } else {
           state.pipeActiveVer = v;
+          pipelineView.setAlertVerOverride(null);
+          pipelineView.setCoreViewMode(v);
+          fitTightSpan(true);
+          pipelineView.renderStructure();
+        }
+      };
+    });
+    document.querySelectorAll('#alertVerSeg button').forEach(b => {
+      b.onclick = () => {
+        const v = b.dataset.v;
+        if (v === 'AB') {
+          pipelineView.setAlertVerOverride('AB');
+        } else {
+          state.pipeActiveVer = v;
+          pipelineView.setAlertVerOverride(v);
+          document.querySelectorAll('#pipeVerSeg button').forEach(x => x.classList.toggle('active', x.dataset.v === v));
           pipelineView.setCoreViewMode(v);
           fitTightSpan(true);
           pipelineView.renderStructure();
@@ -146,6 +163,7 @@
       b.onclick = () => {
         state.pipeCompareMode = b.dataset.cmp === '1';
         document.querySelectorAll('#pipeCompareSeg button').forEach(x => x.classList.toggle('active', x === b));
+        pipelineView.setAlertVerOverride(null);
         fitTightSpan(true);
         pipelineView.renderStructure();
       };

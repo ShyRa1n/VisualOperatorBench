@@ -108,6 +108,7 @@
     let lastWindowKey = '';
     let lastPlayheadTxt = '';
     let alertScope = 'single'; // 'single' (per-unit columns + pipeline breaks) | 'all' (32-core grid)
+    let alertVerOverride = null; // null (follows pipeCompareMode/pipeActiveVer) | 'A' | 'B' | 'AB'
     let coreViewMode = 'B';    // 'B' | 'A' | 'diff'
     let coreGridCollapsed = false;
     let allCoreAlertsCache = [];
@@ -226,45 +227,88 @@
       renderCoreTileGrid(coresB, coresA, c.criticalCoreId, state.selectedCore);
 
       // Bottom Per-Core Hardware Unit Columns + Pipeline Alerts + Agent Diagnostic Text
-      const activeProjVer = state.pipeActiveVer === 'A' ? pA : pB;
-      const selectedAlerts = PipelineIR.diagnoseCoreHardwareAlerts(
-        coreAn, globalAn, activeProjVer, state.selectedCore
-      );
+      const ds = host.getDS();
+      const opDisplayName = ds.operator || ds.title || state.opId;
+      const effectiveAlertMode = alertVerOverride || (isDualCompare() ? 'AB' : state.pipeActiveVer);
+      const isAbAlerts = effectiveAlertMode === 'AB' && host.state.verA !== host.state.verB;
+
+      const alertsA = PipelineIR.diagnoseCoreHardwareAlerts(cachedAnA, globA, pA, state.selectedCore);
+      const alertsB = PipelineIR.diagnoseCoreHardwareAlerts(cachedAnB, globB, pB, state.selectedCore);
+      const activeProjVer = effectiveAlertMode === 'A' ? pA : pB;
+      const selectedAlerts = effectiveAlertMode === 'A' ? alertsA : alertsB;
       const hwAlerts = selectedAlerts.filter(a => a.category === 'hardware');
       const pipeAlerts = selectedAlerts.filter(a => a.category === 'pipeline');
 
       const titleEl = document.getElementById('hwAlertsTitle');
       const hwBadge = document.getElementById('hwAlertCountBadge');
       const pipeBadge = document.getElementById('pipeAlertCountBadge');
+      const abSummaryEl = document.getElementById('alertAbSummary');
       const colsEl = document.getElementById('coreAlertColumns');
       const allGridEl = document.getElementById('allCoresAlertsGrid');
       const agentPre = document.getElementById('agentAlertText');
 
-      // Generate structured Agent iteration diagnostic text
-      const ds = host.getDS();
+      const verShortA = pA.shortLabel || pA.label || 'A';
+      const verShortB = pB.shortLabel || pB.label || 'B';
+      const alertVerBadge = document.getElementById('alertVersionBadge');
+      if (alertVerBadge) {
+        if (isAbAlerts) {
+          alertVerBadge.className = 'pill info';
+          alertVerBadge.textContent = `${opDisplayName} · A (${verShortA}) vs B (${verShortB})`;
+        } else {
+          const vk = effectiveAlertMode === 'A' ? 'A' : 'B';
+          const vs = vk === 'A' ? verShortA : verShortB;
+          alertVerBadge.className = 'track-badge ' + (vk === 'A' ? 'a' : 'b');
+          alertVerBadge.textContent = `${opDisplayName} · 版本 ${vk} (${vs})`;
+        }
+      }
+      document.querySelectorAll('#alertVerSeg button').forEach(b => {
+        b.classList.toggle('active', b.dataset.v === (isAbAlerts ? 'AB' : (effectiveAlertMode === 'A' ? 'A' : 'B')));
+      });
+
+      // Build Agent iteration diagnostic report (with [AB_ALERT_DIFF] when in A/B compare mode!)
       lastAgentReportText = PipelineIR.formatAgentAlertReport({
-        opName: ds.operator || ds.title || state.opId,
-        versionLabel: `${state.pipeActiveVer} (${activeProjVer.shortLabel || activeProjVer.label})`,
+        opName: opDisplayName,
+        versionLabel: isAbAlerts ? `B (${verShortB})` : `${effectiveAlertMode} (${effectiveAlertMode === 'A' ? verShortA : verShortB})`,
         coreId: state.selectedCore,
-        coreAnalysis: coreAn,
-        globalAnalysis: globalAn,
-        alerts: selectedAlerts
+        coreAnalysis: effectiveAlertMode === 'A' ? cachedAnA : cachedAnB,
+        globalAnalysis: effectiveAlertMode === 'A' ? globA : globB,
+        alerts: selectedAlerts,
+        compareA: isAbAlerts ? {
+          versionLabel: `A (${verShortA})`,
+          coreAnalysis: cachedAnA,
+          globalAnalysis: globA,
+          alerts: alertsA
+        } : null
       });
       if (agentPre) agentPre.textContent = lastAgentReportText;
 
       const hwCrit = hwAlerts.filter(a => a.severity === 'critical').length;
       const pipeCrit = pipeAlerts.filter(a => a.severity === 'critical').length;
       if (hwBadge) {
-        hwBadge.className = hwAlerts.length ? 'pill warn' : 'pill good';
-        hwBadge.style.background = hwCrit > 0 ? '#fce8e6' : '';
-        hwBadge.style.color = hwCrit > 0 ? '#c5221f' : '';
-        hwBadge.textContent = hwAlerts.length ? `硬件告警 ${hwAlerts.length}` : '硬件单元正常';
+        if (isAbAlerts) {
+          const aHw = alertsA.filter(a => a.category === 'hardware').length;
+          hwBadge.className = 'pill warn';
+          hwBadge.style.background = ''; hwBadge.style.color = '';
+          hwBadge.textContent = `硬件告警 A:${aHw} → B:${hwAlerts.length}`;
+        } else {
+          hwBadge.className = hwAlerts.length ? 'pill warn' : 'pill good';
+          hwBadge.style.background = hwCrit > 0 ? '#fce8e6' : '';
+          hwBadge.style.color = hwCrit > 0 ? '#c5221f' : '';
+          hwBadge.textContent = hwAlerts.length ? `硬件告警 ${hwAlerts.length}` : '硬件单元正常';
+        }
       }
       if (pipeBadge) {
-        pipeBadge.className = pipeAlerts.length ? 'pill good' : 'pill good';
-        pipeBadge.style.background = pipeCrit > 0 ? '#fef7e0' : '#e6f4ea';
-        pipeBadge.style.color = pipeCrit > 0 ? '#8a4b00' : '#137333';
-        pipeBadge.textContent = pipeAlerts.length ? `流水告警 ${pipeAlerts.length}` : '流水连续健康';
+        if (isAbAlerts) {
+          const aPipe = alertsA.filter(a => a.category === 'pipeline').length;
+          pipeBadge.className = 'pill good';
+          pipeBadge.style.background = '#e6f4ea'; pipeBadge.style.color = '#137333';
+          pipeBadge.textContent = `流水告警 A:${aPipe} → B:${pipeAlerts.length}`;
+        } else {
+          pipeBadge.className = 'pill good';
+          pipeBadge.style.background = pipeCrit > 0 ? '#fef7e0' : '#e6f4ea';
+          pipeBadge.style.color = pipeCrit > 0 ? '#8a4b00' : '#137333';
+          pipeBadge.textContent = pipeAlerts.length ? `流水告警 ${pipeAlerts.length}` : '流水连续健康';
+        }
       }
 
       const UNIT_META = {
@@ -291,110 +335,186 @@
         }
       };
 
+      const alertMatchKey = (a) => (a.id && a.id.startsWith('pipe.break.')) ? `break:${a.metricName}` : a.id;
+
+      const buildUnitColumnsHtml = (list, clickLookup, diffTagFn) => {
+        const hwList = list.filter(a => a.category === 'hardware');
+        const pList = list.filter(a => a.category === 'pipeline');
+        const pCrit = pList.filter(a => a.severity === 'critical').length;
+        const cols = [];
+
+        for (const unitKey of PipelineIR.HW_UNIT_ORDER) {
+          const meta = UNIT_META[unitKey] || { title: unitKey, sub: '' };
+          const items = hwList.filter(a => a.hwUnit === unitKey);
+          if (!items.length) continue;
+          const stCls = items.some(x => x.severity === 'critical') ? 'has-crit' : 'has-warn';
+          const bodyHtml = items.map((a, idx) => {
+            const cidIdx = clickLookup.push(a) - 1;
+            const dTag = diffTagFn ? diffTagFn(a) : '';
+            return `
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击聚焦关联硬件泳道">
+                <div class="alert-top">
+                  <span class="alert-idx">告警${idx + 1}</span>
+                  ${dTag}
+                  <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
+                </div>
+                <div class="alert-title">${escHtml(a.title)}</div>
+                <div class="alert-detail">${escHtml(a.detail)}</div>
+                <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
+              </div>
+            `;
+          }).join('');
+          cols.push(`
+            <div class="alert-unit-col hw ${stCls}">
+              <div class="alert-col-head hw ${stCls}">
+                <div>
+                  <div>${escHtml(meta.title)}</div>
+                  <div class="col-sub">${escHtml(meta.sub)}</div>
+                </div>
+                <span class="alert-col-cnt">${items.length}</span>
+              </div>
+              <div class="alert-col-body">${bodyHtml}</div>
+            </div>
+          `);
+        }
+
+        if (pList.length) {
+          const pipeStCls = pCrit > 0 ? 'has-crit' : 'has-warn';
+          let breakIdx = 0;
+          let pipeIdx = 0;
+          const pipeBodyHtml = pList.map((a) => {
+            const cidIdx = clickLookup.push(a) - 1;
+            const isBreak = a.id && a.id.startsWith('pipe.break.');
+            const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
+            const dTag = diffTagFn ? diffTagFn(a) : '';
+            return `
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
+                <div class="alert-top">
+                  <span class="alert-idx">${prefix}</span>
+                  ${dTag}
+                  <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
+                </div>
+                <div class="alert-title">${escHtml(a.title)}</div>
+                <div class="alert-detail">${escHtml(a.detail)}</div>
+                <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
+              </div>
+            `;
+          }).join('');
+          cols.push(`
+            <div class="alert-unit-col pipe ${pipeStCls}">
+              <div class="alert-col-head pipe ${pipeStCls}">
+                <div>
+                  <div>流水告警</div>
+                  <div class="col-sub">断连 / 掩盖 / 并发 / 均衡</div>
+                </div>
+                <span class="alert-col-cnt">${pList.length}</span>
+              </div>
+              <div class="alert-col-body">${pipeBodyHtml}</div>
+            </div>
+          `);
+        }
+        return cols;
+      };
+
       if (alertScope === 'single') {
-        if (titleEl) titleEl.textContent = `${coreLabel.toUpperCase()} 硬件告警 & 流水告警`;
+        if (titleEl) titleEl.textContent = isAbAlerts
+          ? `${coreLabel.toUpperCase()} A/B 双版本告警对比`
+          : `${coreLabel.toUpperCase()} 硬件告警 & 流水告警`;
         if (colsEl) colsEl.hidden = false;
         if (allGridEl) allGridEl.hidden = true;
 
-        if (colsEl) {
-          const clickLookup = [];
-          const triggeredCols = [];
-
-          // Only render hardware unit columns that actually triggered alerts (hide compliant units!)
-          for (const unitKey of PipelineIR.HW_UNIT_ORDER) {
-            const meta = UNIT_META[unitKey] || { title: unitKey, sub: '' };
-            const items = hwAlerts.filter(a => a.hwUnit === unitKey);
-            if (!items.length) continue;
-            const stCls = items.some(x => x.severity === 'critical') ? 'has-crit' : 'has-warn';
-            const bodyHtml = items.map((a, idx) => {
-              const cidIdx = clickLookup.push(a) - 1;
-              return `
-                <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击聚焦关联硬件泳道">
-                  <div class="alert-top">
-                    <span class="alert-idx">告警${idx + 1}</span>
-                    <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
-                  </div>
-                  <div class="alert-title">${escHtml(a.title)}</div>
-                  <div class="alert-detail">${escHtml(a.detail)}</div>
-                  <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
-                </div>
-              `;
-            }).join('');
-            triggeredCols.push(`
-              <div class="alert-unit-col hw ${stCls}">
-                <div class="alert-col-head hw ${stCls}">
-                  <div>
-                    <div>${escHtml(meta.title)}</div>
-                    <div class="col-sub">${escHtml(meta.sub)}</div>
-                  </div>
-                  <span class="alert-col-cnt">${items.length}</span>
-                </div>
-                <div class="alert-col-body">${bodyHtml}</div>
+        if (isAbAlerts) {
+          const aKeys = new Set(alertsA.map(alertMatchKey));
+          const bKeys = new Set(alertsB.map(alertMatchKey));
+          const resolvedCnt = alertsA.filter(x => !bKeys.has(alertMatchKey(x))).length;
+          const addedCnt = alertsB.filter(x => !aKeys.has(alertMatchKey(x))).length;
+          const keptCnt = alertsB.filter(x => aKeys.has(alertMatchKey(x))).length;
+          if (abSummaryEl) {
+            abSummaryEl.hidden = false;
+            abSummaryEl.innerHTML = `
+              <div class="ab-sum-group">
+                <span class="track-badge a">A · ${escHtml(verShortA)} (${alertsA.length}项)</span>
+                <span>→</span>
+                <span class="track-badge b">B · ${escHtml(verShortB)} (${alertsB.length}项)</span>
               </div>
-            `);
-          }
-
-          // Only render Pipeline column if there are pipeline alerts / breaks
-          if (pipeAlerts.length) {
-            const pipeStCls = pipeCrit > 0 ? 'has-crit' : 'has-warn';
-            let breakIdx = 0;
-            let pipeIdx = 0;
-            const pipeBodyHtml = pipeAlerts.map((a) => {
-              const cidIdx = clickLookup.push(a) - 1;
-              const isBreak = a.id && a.id.startsWith('pipe.break.');
-              const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
-              return `
-                <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
-                  <div class="alert-top">
-                    <span class="alert-idx">${prefix}</span>
-                    <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
-                  </div>
-                  <div class="alert-title">${escHtml(a.title)}</div>
-                  <div class="alert-detail">${escHtml(a.detail)}</div>
-                  <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
-                </div>
-              `;
-            }).join('');
-
-            triggeredCols.push(`
-              <div class="alert-unit-col pipe ${pipeStCls}">
-                <div class="alert-col-head pipe ${pipeStCls}">
-                  <div>
-                    <div>流水告警</div>
-                    <div class="col-sub">断连 / 掩盖 / 并发 / 均衡</div>
-                  </div>
-                  <span class="alert-col-cnt">${pipeAlerts.length}</span>
-                </div>
-                <div class="alert-col-body">${pipeBodyHtml}</div>
+              <div class="ab-sum-group">
+                <span class="ab-chip resolved">✓ B 已消除 ${resolvedCnt}</span>
+                <span class="ab-chip added">+ B 新增 ${addedCnt}</span>
+                <span class="ab-chip kept">• 持续存在 ${keptCnt}</span>
               </div>
-            `);
+            `;
           }
-
-          if (!triggeredCols.length) {
-            colsEl.classList.add('all-healthy');
-            colsEl.innerHTML = `<div class="alerts-all-ok">✓ ${escHtml(coreLabel.toUpperCase())} 所有硬件单元与流水指标均已达标，无告警项</div>`;
-          } else {
+          if (colsEl) {
+            const clickLookup = [];
+            const colsA = buildUnitColumnsHtml(alertsA, clickLookup, (a) =>
+              !bKeys.has(alertMatchKey(a)) ? '<span class="alert-diff-tag resolved">B 已消除</span>' : ''
+            );
+            const colsB = buildUnitColumnsHtml(alertsB, clickLookup, (a) =>
+              !aKeys.has(alertMatchKey(a))
+                ? '<span class="alert-diff-tag added">新增</span>'
+                : '<span class="alert-diff-tag kept">持续</span>'
+            );
             colsEl.classList.remove('all-healthy');
-            colsEl.innerHTML = triggeredCols.join('');
+            colsEl.classList.add('ab-mode');
+            colsEl.innerHTML = `
+              <div class="alert-ab-block ver-a">
+                <div class="alert-ab-block-head">
+                  <span class="track-badge a">版本 A (基线) · ${escHtml(verShortA)} · ${fmtCycles(pA.selectedCoreCycles)} cyc</span>
+                  <span class="mono" style="font-size:11px;color:var(--wb-muted)">共 ${alertsA.length} 项触发告警</span>
+                </div>
+                ${colsA.length
+                  ? `<div class="alert-ab-block-cols">${colsA.join('')}</div>`
+                  : `<div class="alerts-all-ok">✓ 版本 A 所有硬件与流水指标均达标</div>`}
+              </div>
+              <div class="alert-ab-block ver-b">
+                <div class="alert-ab-block-head">
+                  <span class="track-badge b">版本 B (当前) · ${escHtml(verShortB)} · ${fmtCycles(pB.selectedCoreCycles)} cyc</span>
+                  <span class="mono" style="font-size:11px;color:var(--wb-muted)">共 ${alertsB.length} 项触发告警</span>
+                </div>
+                ${colsB.length
+                  ? `<div class="alert-ab-block-cols">${colsB.join('')}</div>`
+                  : `<div class="alerts-all-ok">✓ 版本 B 所有硬件与流水指标均达标</div>`}
+              </div>
+            `;
             colsEl.querySelectorAll('[data-col-alert]').forEach(el => {
               const act = () => triggerAlertAction(clickLookup[Number(el.dataset.colAlert)]);
               el.onclick = act;
               el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
             });
           }
+        } else {
+          if (abSummaryEl) abSummaryEl.hidden = true;
+          if (colsEl) {
+            colsEl.classList.remove('ab-mode');
+            const clickLookup = [];
+            const triggeredCols = buildUnitColumnsHtml(selectedAlerts, clickLookup, null);
+            if (!triggeredCols.length) {
+              colsEl.classList.add('all-healthy');
+              colsEl.innerHTML = `<div class="alerts-all-ok">✓ ${escHtml(coreLabel.toUpperCase())} 所有硬件单元与流水指标均已达标，无告警项</div>`;
+            } else {
+              colsEl.classList.remove('all-healthy');
+              colsEl.innerHTML = triggeredCols.join('');
+              colsEl.querySelectorAll('[data-col-alert]').forEach(el => {
+                const act = () => triggerAlertAction(clickLookup[Number(el.dataset.colAlert)]);
+                el.onclick = act;
+                el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
+              });
+            }
+          }
         }
       } else {
-        const alertCores = allCoreAlertsCache.filter(x => x.severity === 'critical' || x.severity === 'warn');
-        const idleCores = allCoreAlertsCache.filter(x => x.isIdle);
+        if (abSummaryEl) abSummaryEl.hidden = true;
+        const view32List = effectiveAlertMode === 'A' ? coresA : coresB;
+        const alertCores = view32List.filter(x => x.severity === 'critical' || x.severity === 'warn');
+        const idleCores = view32List.filter(x => x.isIdle);
         if (titleEl) titleEl.textContent = `32 核逐核告警总览（${alertCores.length} 活跃核触发阈值 · ${idleCores.length} 核空闲）`;
         if (colsEl) colsEl.hidden = true;
         if (allGridEl) {
           allGridEl.hidden = false;
-          // Only list cores that actually have alerts or are idle (omit compliant healthy cores)
           const ordered = [
-            ...allCoreAlertsCache.filter(x => x.severity === 'critical'),
-            ...allCoreAlertsCache.filter(x => x.severity === 'warn'),
-            ...allCoreAlertsCache.filter(x => x.isIdle)
+            ...view32List.filter(x => x.severity === 'critical'),
+            ...view32List.filter(x => x.severity === 'warn'),
+            ...view32List.filter(x => x.isIdle)
           ];
           if (!ordered.length) {
             allGridEl.innerHTML = `<div class="alerts-all-ok">✓ 全部 32 个 AI Core 硬件与流水指标均已达标，无告警项</div>`;
@@ -1209,6 +1329,11 @@
       renderOverview();
     }
 
+    function setAlertVerOverride(mode) {
+      alertVerOverride = mode || null;
+      renderOverview();
+    }
+
     function bindAll() {
       bindTrack('A');
       bindTrack('B');
@@ -1274,7 +1399,7 @@
     }
 
     bindAll();
-    return { computeTightSpan, setCoreViewMode, renderStructure, renderFrame, render: renderStructure };
+    return { computeTightSpan, setCoreViewMode, setAlertVerOverride, renderStructure, renderFrame, render: renderStructure };
   }
 
   return { create };

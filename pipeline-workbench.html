@@ -241,11 +241,17 @@
     <div class="card-head">
       <div class="alerts-head-title">
         <h2 id="hwAlertsTitle">CORE00 硬件与流水告警</h2>
+        <span class="track-badge b" id="alertVersionBadge">版本 B</span>
         <span class="pill warn" id="hwAlertCountBadge">硬件告警 0</span>
         <span class="pill good" id="pipeAlertCountBadge">流水告警 0</span>
-        <span class="core-ov-hint">左侧按硬件单元分组（UB · MTE · SCALAR · CUBE · VECTOR），右侧为流水断连与调度告警 · 点击定位泳道或断连时刻</span>
+        <span class="core-ov-hint">按硬件单元分组 + 流水断连 · 点击定位泳道或断连时刻</span>
       </div>
       <div class="hero-head-right">
+        <div class="seg" id="alertVerSeg" title="切换查看版本 B、版本 A 或 A/B 双版本告警对照">
+          <button data-v="B" class="active">版本 B</button>
+          <button data-v="A">版本 A</button>
+          <button data-v="AB">A/B 对比</button>
+        </div>
         <button id="copyAgentReportBtn" class="btn-mini" type="button" title="复制结构化阈值告警文本供 Agent 自动优化迭代">复制 Agent 文本</button>
         <div class="seg" id="alertScopeSeg" title="切换单核按单元展示或 32 核逐核总览">
           <button data-scope="single" class="active">当前核按单元</button>
@@ -254,7 +260,10 @@
       </div>
     </div>
 
-    <!-- Single-Core View: Horizontal Columns [UB | MTE | SCALAR | CUBE | VECTOR || 流水(断连)] -->
+    <!-- A/B Comparison Summary Strip (visible only in A/B compare mode) -->
+    <div class="alert-ab-summary" id="alertAbSummary" hidden></div>
+
+    <!-- Single-Core View: Horizontal Columns [UB | MTE | SCALAR | CUBE | VECTOR || 流水(断连)] (or A/B stacked) -->
     <div class="alert-columns-wrap" id="coreAlertColumns"></div>
 
     <!-- All-32-Cores Overview Grid (toggled via #alertScopeSeg) -->

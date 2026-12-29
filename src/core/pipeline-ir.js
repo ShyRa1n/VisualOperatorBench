@@ -1195,6 +1195,27 @@
       (ca ? ` | Bound: ${ca.bound.category} (${ca.bound.bottleneckPipe})` : '')
     );
 
+    // Optional A/B comparison diff section for Agent iteration loops
+    if (o.compareA && Array.isArray(o.compareA.alerts)) {
+      const aList = o.compareA.alerts;
+      const keyOf = (x) => (x.id && x.id.startsWith('pipe.break.')) ? `break:${x.metricName}` : x.id;
+      const aKeys = new Set(aList.map(keyOf));
+      const bKeys = new Set(alerts.map(keyOf));
+      const resolved = aList.filter(x => !bKeys.has(keyOf(x)));
+      const regressed = alerts.filter(x => !aKeys.has(keyOf(x)));
+      const persisting = alerts.filter(x => aKeys.has(keyOf(x)));
+      const aHw = aList.filter(x => x.category === 'hardware').length;
+      const aPipe = aList.filter(x => x.category === 'pipeline').length;
+      lines.push('');
+      lines.push(`[AB_ALERT_DIFF]`);
+      lines.push(
+        `Baseline ${o.compareA.versionLabel || 'A'} (HW=${aHw}, PIPE=${aPipe}) -> Current ${o.versionLabel || 'B'} (HW=${hwAlerts.length}, PIPE=${pipeAlerts.length}) | 已消除=${resolved.length}, 新增=${regressed.length}, 持续=${persisting.length}`
+      );
+      if (resolved.length) lines.push(`- [已消除] ${resolved.map(x => `[${x.hwUnit}] ${x.title}`).join('; ')}`);
+      if (regressed.length) lines.push(`- [新增告警] ${regressed.map(x => `[${x.hwUnit}] ${x.title} (${x.thresholdText})`).join('; ')}`);
+      if (persisting.length) lines.push(`- [持续存在] ${persisting.map(x => `[${x.hwUnit}] ${x.title}`).join('; ')}`);
+    }
+
     lines.push('');
     lines.push(`[HARDWARE_ALERTS] (按硬件单元分组 · 共 ${hwAlerts.length} 项)`);
     if (!hwAlerts.length) {
