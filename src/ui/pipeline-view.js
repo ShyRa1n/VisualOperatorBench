@@ -879,70 +879,90 @@
       ctx.translate(offX, offY);
       ctx.scale(sc, sc);
 
-      // 1. Subcore Enclosures: AIC, AIV1, AIV2 (explicitly separated!)
+      // 1. Subcore Enclosures: Crisp Google Material 3 Cards (AIC, AIV1, AIV2)
       for (const scBox of ARCH.subcores) {
         const [x, y, bw, bh] = scBox.rect;
         ctx.save();
         ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#dadce0';
-        ctx.lineWidth = 1.3;
-        drawRoundRect(ctx, x, y, bw, bh, 10);
+        ctx.strokeStyle = '#dfe3e8';
+        ctx.lineWidth = 1.2;
+        drawRoundRect(ctx, x, y, bw, bh, 12);
         ctx.fill(); ctx.stroke();
+
+        // Subtle top header band inside enclosure
+        ctx.save();
+        drawRoundRect(ctx, x + 0.6, y + 0.6, bw - 1.2, 24, 11);
+        ctx.fillStyle = '#f8fafd';
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#eef1f5';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x + 1, y + 25); ctx.lineTo(x + bw - 1, y + 25); ctx.stroke();
+
+        // Accent dot + crisp title
         ctx.fillStyle = scBox.accent;
-        ctx.font = '700 10.5px "Google Sans", "Segoe UI Variable Text", sans-serif';
+        ctx.beginPath(); ctx.arc(x + 12, y + 13, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#202124';
+        ctx.font = '600 10.5px "Google Sans", "Segoe UI Variable Text", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(scBox.label, x + 10, y + 14);
+        ctx.fillText(scBox.label, x + 21, y + 16.5);
         ctx.restore();
       }
 
-      // 2. Datapaths (GM / On-Chip / Compute / Cross-Core Fusion FixP->UB1/2 & UB1/2<->L1 / SSBuf)
+      // 2. Datapaths: Crisp PCB-style orthogonal buses (zero muddy glow!)
       for (const edge of ARCH.edges) {
         const pct = Math.max(...edge.lanes.map(l => an.laneUtilPct[l] || 0));
         const isLive = edge.lanes.some(l => activeLaneSet.has(l));
         const isFocused = edge.lanes.includes(state.focusedLane);
-        const baseW = edge.group === 'sync' ? 1.3 : (1.4 + Math.min(2.8, (pct / 100) * 3.0));
+        const lineW = isLive || isFocused ? 2.1 : (edge.group === 'sync' ? 1.15 : 1.35);
 
         ctx.save();
-        ctx.globalAlpha = isLive || isFocused ? 0.96 : (pct > 1 ? 0.56 : 0.24);
-        if (isLive) { ctx.shadowColor = edge.color; ctx.shadowBlur = 7; }
-        drawPolylineArrow(ctx, edge.points, edge.color, isLive ? baseW + 1.2 : baseW, isLive ? 7.5 : 5.5, edge.bidirectional);
+        ctx.globalAlpha = isLive || isFocused ? 0.95 : (pct > 1 ? 0.42 : 0.22);
+        if (edge.group === 'sync' && !isLive) ctx.setLineDash([3, 3]);
+        drawPolylineArrow(ctx, edge.points, isLive || isFocused ? edge.color : '#80868b', lineW, isLive ? 6.5 : 5, edge.bidirectional);
+        ctx.setLineDash([]);
 
+        // Clean traveling data beads on active buses
         if (isLive) {
-          const pt = samplePolyline(edge.points, (state.animPhase * 0.85) % 1);
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = edge.color;
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          for (const offset of [0, 0.5]) {
+            const pt = samplePolyline(edge.points, (state.animPhase * 0.72 + offset) % 1);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = edge.color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
         }
 
         if (edge.label) {
-          const mid = samplePolyline(edge.points, 0.5);
-          ctx.shadowBlur = 0;
+          const lx = edge.labelPos ? edge.labelPos[0] : samplePolyline(edge.points, 0.5).x;
+          const ly = edge.labelPos ? edge.labelPos[1] : samplePolyline(edge.points, 0.5).y;
           ctx.globalAlpha = 1;
           ctx.font = (isLive ? '700 ' : '600 ') + '8.5px "Roboto Mono", monospace';
           ctx.textAlign = 'center';
-          const txt = isLive || pct > 1 ? `${edge.label} ${pct.toFixed(0)}%` : edge.label;
-          const tw = ctx.measureText(txt).width + 6;
-          ctx.fillStyle = 'rgba(255,255,255,0.88)';
-          drawRoundRect(ctx, mid.x - tw / 2, mid.y - 6.5, tw, 12, 3);
-          ctx.fill();
+          const txt = edge.label;
+          const tw = ctx.measureText(txt).width + 8;
+          ctx.fillStyle = isLive ? '#ffffff' : 'rgba(248,250,253,0.92)';
+          ctx.strokeStyle = isLive ? edge.color : '#e0e3e7';
+          ctx.lineWidth = isLive ? 1 : 0.7;
+          drawRoundRect(ctx, lx - tw / 2, ly - 6.5, tw, 13, 4);
+          ctx.fill(); ctx.stroke();
           ctx.fillStyle = isLive ? edge.color : '#5f6368';
-          ctx.fillText(txt, mid.x, mid.y + 2.5);
+          ctx.fillText(txt, lx, ly + 3);
         }
         ctx.restore();
       }
 
-      // 3. Detailed Hardware Units
+      // 3. Hardware Units: Clean Material 3 Tonal Cards (NO fuzzy neon shadowBlur!)
       const hits = [];
-      const fills = {
-        gm:      ['#e4f7fb', '#007b83', '#004d52'],
-        buffer:  ['#fef7e0', '#e37400', '#7c3f00'],
-        compute: ['#e6f4ea', '#1e8e3e', '#0d652d'],
-        fixp:    ['#fce8e6', '#d93025', '#a50e0e'],
-        vector:  ['#ede7f6', '#5e35b1', '#311b92'],
-        scalar:  ['#f1f3f4', '#5f6368', '#3c4043'],
-        sync:    ['#a50e0e', '#7f1d1d', '#ffffff']
+      const palette = {
+        gm:      { idleBg: '#f1f8f9', liveBg: '#e4f7fb', accent: '#007b83', fg: '#004d52' },
+        buffer:  { idleBg: '#ffffff', liveBg: '#fef7e0', accent: '#e37400', fg: '#3c4043', liveFg: '#7c3f00' },
+        compute: { idleBg: '#ffffff', liveBg: '#e6f4ea', accent: '#1e8e3e', fg: '#202124', liveFg: '#0d652d' },
+        fixp:    { idleBg: '#ffffff', liveBg: '#fce8e6', accent: '#d93025', fg: '#3c4043', liveFg: '#a50e0e' },
+        vector:  { idleBg: '#ffffff', liveBg: '#ede7f6', accent: '#5e35b1', fg: '#202124', liveFg: '#311b92' },
+        scalar:  { idleBg: '#f8f9fa', liveBg: '#e8f0fe', accent: '#1a73e8', fg: '#3c4043', liveFg: '#174ea6' },
+        sync:    { idleBg: '#b91c1c', liveBg: '#d93025', accent: '#991b1b', fg: '#ffffff', liveFg: '#ffffff' }
       };
 
       for (const node of ARCH.nodes) {
@@ -950,44 +970,53 @@
         const pct = Math.max(...node.lanes.map(l => an.laneUtilPct[l] || 0));
         const isLive = node.lanes.some(l => activeLaneSet.has(l));
         const isFocused = node.lanes.includes(state.focusedLane);
-        const [bg, stroke, fg] = fills[node.kind] || fills.scalar;
+        const pal = palette[node.kind] || palette.scalar;
+        const highlighted = isLive || isFocused;
 
         ctx.save();
-        if (isLive) { ctx.shadowColor = stroke; ctx.shadowBlur = 9; }
-        ctx.fillStyle = bg;
-        ctx.strokeStyle = isLive || isFocused ? stroke : '#bdc1c6';
-        ctx.lineWidth = isLive || isFocused ? 2 : 1.1;
-        drawRoundRect(ctx, x, y, nw, nh, 6);
+        // Subtle crisp elevation shadow (Google M3 style, zero neon haze)
+        ctx.shadowColor = highlighted ? 'rgba(60,64,67,0.16)' : 'rgba(60,64,67,0.06)';
+        ctx.shadowBlur = highlighted ? 5 : 2;
+        ctx.shadowOffsetY = highlighted ? 2 : 1;
+        ctx.fillStyle = highlighted ? pal.liveBg : pal.idleBg;
+        ctx.strokeStyle = highlighted ? pal.accent : (node.kind === 'gm' ? '#a1d8de' : '#d8dde4');
+        ctx.lineWidth = highlighted ? 1.8 : 1;
+        drawRoundRect(ctx, x, y, nw, nh, 8);
         ctx.fill(); ctx.stroke();
         ctx.restore();
 
-        // Utilization strip inside bottom of tall/wide units
+        // Crisp top-right live pulse dot on active units
+        if (isLive && node.kind !== 'gm' && node.kind !== 'sync') {
+          ctx.fillStyle = pal.accent;
+          ctx.beginPath(); ctx.arc(x + nw - 6.5, y + 6.5, 2.7, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Clean utilization progress strip inside bottom of roomy units
         if (nh >= 34 && nw >= 54 && node.kind !== 'gm' && node.kind !== 'sync') {
-          const bw = nw - 10;
-          ctx.fillStyle = 'rgba(32,33,36,0.08)';
-          drawRoundRect(ctx, x + 5, y + nh - 7, bw, 3.5, 2);
+          const bw = nw - 14;
+          ctx.fillStyle = 'rgba(32,33,36,0.07)';
+          drawRoundRect(ctx, x + 7, y + nh - 7, bw, 3.2, 2);
           ctx.fill();
-          ctx.fillStyle = stroke;
-          drawRoundRect(ctx, x + 5, y + nh - 7, bw * Math.min(1, pct / 100), 3.5, 2);
+          ctx.fillStyle = pal.accent;
+          drawRoundRect(ctx, x + 7, y + nh - 7, bw * Math.min(1, pct / 100), 3.2, 2);
           ctx.fill();
         }
 
-        ctx.fillStyle = fg;
+        ctx.fillStyle = highlighted ? (pal.liveFg || pal.fg) : pal.fg;
         ctx.textAlign = 'center';
-        ctx.font = (nh < 30 ? '700 9.5px' : '700 10.5px') + ' "Google Sans", "Segoe UI Variable Text", sans-serif';
-        const cy = node.id === 'GM' ? y + nh / 2 : (y + (nh >= 50 ? nh * 0.40 : nh * 0.50));
+        ctx.font = (nh < 28 ? '600 9.5px' : '700 10.5px') + ' "Google Sans", "Segoe UI Variable Text", sans-serif';
+        const cy = node.id === 'GM' ? y + nh / 2 - 4 : (y + (nh >= 68 ? nh * 0.37 : (nh >= 34 ? nh * 0.44 : nh * 0.62)));
         ctx.fillText(node.label, x + nw / 2, cy);
 
-        if (node.sub && nh >= 32) {
-          ctx.font = '500 8px "Roboto Mono", monospace';
-          ctx.globalAlpha = node.kind === 'sync' ? 0.92 : 0.78;
-          ctx.fillText(node.sub, x + nw / 2, cy + 11, nw - 6);
-          ctx.globalAlpha = 1;
+        if (node.sub && nh >= 34) {
+          ctx.fillStyle = node.kind === 'sync' ? 'rgba(255,255,255,0.9)' : '#5f6368';
+          ctx.font = '500 8.2px "Roboto Mono", monospace';
+          ctx.fillText(node.sub, x + nw / 2, cy + 12, nw - 10);
         }
-        if (nh >= 64 && node.id !== 'GM') {
-          ctx.fillStyle = stroke;
-          ctx.font = '700 9.5px "Roboto Mono", monospace';
-          ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, cy + 24);
+        if (nh >= 68 && node.id !== 'GM') {
+          ctx.fillStyle = pal.accent;
+          ctx.font = '700 10px "Roboto Mono", monospace';
+          ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, cy + 27);
         }
 
         hits.push({ node, pct, x: offX + x * sc, y: offY + y * sc, w: nw * sc, h: nh * sc });
