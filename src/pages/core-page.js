@@ -24,6 +24,22 @@
     coreView.renderFrame();
   }
 
+  function getActiveVerSpan() {
+    const ver = state.coreVer === 'A' ? store.getVerA() : store.getVerB();
+    let maxEnd = 0;
+    for (const ev of (ver?.events || [])) {
+      const end = ev.startUs + ev.durUs;
+      if (end > maxEnd) maxEnd = end;
+    }
+    return Math.max(0.01, maxEnd || ver?.traceSpanUs || state.totalSpan || 1);
+  }
+
+  function fmtSubcoreLabel(sc) {
+    if (sc === 'AIV1') return 'AIV0';
+    if (sc === 'AIV2') return 'AIV1';
+    return sc || '';
+  }
+
   function jumpToNextStall() {
     const ver = state.coreVer === 'A' ? store.getVerA() : store.getVerB();
     const stalls = ver.events.filter(e => e.stallCycles > 0);
@@ -34,7 +50,7 @@
     const next = stalls.find(e => e.startUs > state.playhead + 1e-3) || stalls[0];
     state.playhead = next.startUs + next.durUs * 0.15;
     state.selectedEvent = { track: state.coreVer, ev: next };
-    store.toast(`已跳转至阻塞点: ${next.subcore}·${next.opcode} (${next.stallCycles} cyc)`);
+    store.toast(`已跳转至阻塞点: ${fmtSubcoreLabel(next.subcore)}·${next.opcode} (${next.stallCycles} cyc)`);
     coreView.renderFrame();
   }
 
@@ -119,7 +135,7 @@
     };
     document.getElementById('coreStepFwdBtn').onclick = () => {
       const f = store.getVerB().freqGhz || 1.65;
-      state.playhead = Math.min(state.totalSpan, state.playhead + 50 / (f * 1000));
+      state.playhead = Math.min(getActiveVerSpan(), state.playhead + 50 / (f * 1000));
       coreView.renderFrame();
     };
     document.getElementById('coreNextStallBtn').onclick = jumpToNextStall;
@@ -158,12 +174,12 @@
     if (state.playing) {
       const ver = state.coreVer === 'A' ? store.getVerA() : store.getVerB();
       const evCount = Math.max(1, (ver && ver.events ? ver.events.length : 20));
-      const span = Math.max(1, state.totalSpan);
-      // Base 1x duration scales with instruction count (~30s for small traces, ~220s for 400+ event traces)
-      // so 0.1x / 0.05x / 0.02x deliver true watchable slow motion instead of flashing past.
+      const span = getActiveVerSpan();
+      // Base 1x duration scales with instruction count (~36s for small traces, ~240s for 400+ event traces)
+      // and loops cleanly at the active version's actual last event (no empty trailing air).
       const baseDurationSec = Math.max(36, Math.min(240, evCount * 0.65));
       state.playhead += dt * (span / baseDurationSec) * speedNorm;
-      if (state.playhead > state.totalSpan) state.playhead = 0;
+      if (state.playhead > span) state.playhead = 0;
     }
     coreView.renderFrame();
     requestAnimationFrame(tick);

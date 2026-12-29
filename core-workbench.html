@@ -99,7 +99,24 @@
     </div>
 
     <div class="core-workspace-grid">
-      <!-- Left: Source & Real Instructions -->
+      <!-- Left (Primary): Interactive AICORE Canvas with Fine 1KB Grids & Colored GM Tile Zones -->
+      <main class="core-arch-col">
+        <div class="core-arch-legend">
+          <span class="legend-scale" title="所有片上存储（L1 / L0A / L0B / L0C / BT / FP / UB / REG）及单核 GM 切分按 1 格 = 1 KB 严格等比绘制"><i class="scale-cell"></i><b>1 格 = 1 KB</b> (等比容量)</span>
+          <span class="legend-sep"></span>
+          <span><i style="background:#e8f0fe;border:1px solid #1a73e8"></i>输入 A / Q</span>
+          <span><i style="background:#e4f7fb;border:1px solid #129eaf"></i>权重 B / KV</span>
+          <span><i style="background:#feefe3;border:1px solid #e8710a"></i>累加 L0C</span>
+          <span><i style="background:#f3e8fd;border:1px solid #9334e6"></i>中间态 (UB)</span>
+          <span><i style="background:#e6f4ea;border:1px solid #1e8e3e"></i>输出 Out</span>
+          <span><i class="scale-split"></i>Ping / Pong 分区</span>
+        </div>
+        <div class="core-arch-canvas-box">
+          <canvas id="coreArchCanvas"></canvas>
+        </div>
+      </main>
+
+      <!-- Right: Source & Real Instructions -->
       <aside class="core-code-col">
         <div class="core-subpane">
           <div class="pane-head">
@@ -114,42 +131,6 @@
             <span id="coreIsaBadge" class="mono">—</span>
           </div>
           <div class="code-scroll" id="coreIsaScroll"></div>
-        </div>
-      </aside>
-
-      <!-- Center: Interactive AICORE Canvas with Tensor Identity, Data Volume & BankGroup -->
-      <main class="core-arch-col">
-        <div class="core-arch-legend">
-          <span class="legend-scale" title="所有片上存储（L1 / L0A / L0B / L0C / BT / FP / UB / REG）按 1 格 = 1 KB 严格等比绘制"><i class="scale-cell"></i><b>1 格 = 1 KB</b> (等比容量)</span>
-          <span class="legend-sep"></span>
-          <span><i style="background:#e8f0fe;border:1px solid #1a73e8"></i>输入 A / Q</span>
-          <span><i style="background:#e4f7fb;border:1px solid #129eaf"></i>权重 B / KV</span>
-          <span><i style="background:#feefe3;border:1px solid #e8710a"></i>累加 L0C</span>
-          <span><i style="background:#f3e8fd;border:1px solid #9334e6"></i>中间态 (UB)</span>
-          <span><i style="background:#e6f4ea;border:1px solid #1e8e3e"></i>输出 Out</span>
-          <span><i class="scale-split"></i>Ping / Pong 分区</span>
-        </div>
-        <div class="core-arch-canvas-box">
-          <canvas id="coreArchCanvas"></canvas>
-        </div>
-      </main>
-
-      <!-- Right: Cycle & Data Payload Telemetry Monitor -->
-      <aside class="core-mon-col">
-        <div class="mon-section">
-          <div class="mon-title">当前时钟拍</div>
-          <div id="coreCycleReadout" class="mon-clock mono">0 cyc · 0.00 μs</div>
-        </div>
-        <div class="mon-section">
-          <div class="mon-title">并发搬运与数据归属（数据量 / BankGroup）</div>
-          <div id="coreActiveInstList" class="mon-inst-list"></div>
-        </div>
-        <div class="mon-section">
-          <div class="mon-title">片上 Buffer 水位与驻留张量</div>
-          <div id="coreBufferList" class="mon-buf-list"></div>
-        </div>
-        <div class="mon-section">
-          <div id="coreStallBox" class="stall-box ok"></div>
         </div>
       </aside>
     </div>
@@ -178,6 +159,27 @@
       <div class="core-mini-wrap"><canvas id="coreMiniCanvas"></canvas></div>
       <div id="coreScrubReadout" class="playhead-readout">0.00 μs</div>
     </div>
+
+    <!-- Bottom Horizontal Telemetry Strip: Cycle, Active Transfers & Buffer Residency -->
+    <section class="core-mon-bar" aria-label="时钟拍与片上缓存遥测">
+      <div class="mon-col-status">
+        <div class="mon-section">
+          <div class="mon-title">当前时钟拍</div>
+          <div id="coreCycleReadout" class="mon-clock mono">0 cyc · 0.00 μs</div>
+        </div>
+        <div class="mon-section">
+          <div id="coreStallBox" class="stall-box ok"></div>
+        </div>
+      </div>
+      <div class="mon-section mon-col-inst">
+        <div class="mon-title">并发搬运与数据归属（数据量 / BankGroup）</div>
+        <div id="coreActiveInstList" class="mon-inst-list"></div>
+      </div>
+      <div class="mon-section mon-col-buf">
+        <div class="mon-title">片上 Buffer 水位与驻留张量</div>
+        <div id="coreBufferList" class="mon-buf-list"></div>
+      </div>
+    </section>
   </section>
 </div>
 

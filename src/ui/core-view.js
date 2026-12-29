@@ -11,6 +11,33 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Zero-indexed Ascend A5 naming helpers (internal AIV1/AIV2 -> displayed AIV0/AIV1)
+  function fmtSubcore(sc) {
+    if (sc === 'AIV1') return 'AIV0';
+    if (sc === 'AIV2') return 'AIV1';
+    return sc || '';
+  }
+
+  function fmtMem(m) {
+    return String(m || '')
+      .replace(/^AIV1\./, 'AIV0.')
+      .replace(/^AIV2\./, 'AIV1.')
+      .replace(/\.SFU$/, '.VEC')
+      .replace(/\.VECTOR$/, '.VEC')
+      .replace(/\.SCALAR$/, '.Scalar')
+      .replace(/^OUT$/, 'GM')
+      .replace(/^SSBuf$/, 'Sync');
+  }
+
+  function getVersionSpan(ver, fallbackSpan) {
+    let maxEnd = 0;
+    for (const ev of (ver && ver.events ? ver.events : [])) {
+      const end = ev.startUs + ev.durUs;
+      if (end > maxEnd) maxEnd = end;
+    }
+    return Math.max(0.01, maxEnd || (ver && ver.traceSpanUs) || fallbackSpan || 1);
+  }
+
   function setupCanvas(canvas) {
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(10, Math.round(rect.width));
@@ -111,7 +138,7 @@
     const st = palette[pipe] || palette.SCALAR;
     ctx.save();
     ctx.font = '600 8.5px "Segoe UI Variable Text", sans-serif';
-    const showDot = /^(MTE1|MTE2|MTE3|FixPipe|UB1→L1|L1→UB1|UB2→L1|L1→UB2)$/.test(label);
+    const showDot = /^(MTE1|MTE2|MTE3|FixPipe|UB0→L1|L1→UB0|UB1→L1|L1→UB1|UB2→L1|L1→UB2)$/.test(label);
     const tw = ctx.measureText(label).width + (showDot ? 18 : 10);
     const th = 14;
     const x = cx - tw / 2;
@@ -461,13 +488,30 @@
   }
 
   /**
-   * Build single-core GM Tensor Region & Tile Partitioning model from ver.events.
-   * Each region represents one GM tensor accessed by the observed core, partitioned into
-   * real transfer-granularity Tile blocks (e.g. 64KB / 32KB / 16KB / 2KB per tile) that
-   * stay 1:1 linked with in-flight packets, L2 slices, and on-chip 1KB SRAM cells.
+   * Choose clean 2D block dimensions (cols x rows) inside a 16-column fine GM grid
+   * so each Tile occupies an exact rectangular block of 1KB (or gmCellKb) fine cells.
+   */
+  function pickGmTileBlockShape(tileCells, gridCols) {
+    if (tileCells >= 64) return { tw: Math.min(gridCols, 8), th: Math.ceil(tileCells / Math.min(gridCols, 8)) };
+    if (tileCells >= 32) return { tw: 8, th: Math.ceil(tileCells / 8) };
+    if (tileCells >= 16) return { tw: 4, th: Math.ceil(tileCells / 4) };
+    if (tileCells >= 8)  return { tw: 4, th: Math.ceil(tileCells / 4) };
+    if (tileCells >= 4)  return { tw: 2, th: Math.ceil(tileCells / 2) };
+    if (tileCells >= 2)  return { tw: 2, th: 1 };
+    return { tw: 1, th: 1 };
+  }
+
+  /**
+   * Build single-core GM Uniform Fine-Cell Partition model (`16 x 90` seamless 8x8px cells).
+   * Uses `gmCellKb = 1 KB` (exact 1:1 parity with on-chip L1/L0/UB!) whenever single-core
+   * GM tiles fit in 1,440 cells, auto-scaling by powers of 2 only for huge traces.
    */
   function buildGmTileModel(ver, snap, gmUnit) {
     const [gx, gy, gw, gh] = gmUnit.rect;
+    const gmGrid = gmUnit.gmGrid || { cols: 16, rows: 90, cellSize: 8 };
+    const gridCols = gmGrid.cols;
+    const gridRows = gmGrid.rows;
+    const cs = gmGrid.cellSize || 8;
     const events = ver.events || [];
     const tUs = snap.tUs;
     const roleRank = { input_a: 1, input_b: 2, weight: 2, bias: 3, index: 4, intermediate: 5, output: 9 };
@@ -496,60 +540,58 @@
     }
 
     const regions = Array.from(groups.values()).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-    const eventTileMap = new Map(); // ev.id -> tile object
+    const eventTileMap = new Map();
     const activeTiles = [];
 
-    // Compute per-region grid sizing based on tile byte granularity (larger tiles get wider cells!)
-    const innerX = gx + 6;
-    const innerW = gw - 12;
-    const topStart = gy + 30;
-    const availH = gh - 50; // leave room for GM top header and bottom spec footer
-
     for (const reg of regions) {
-      // Determine representative tile granularity (bytes)
       const byteSamples = reg.events.map(e => e.bytes || 0).filter(b => b > 0);
-      const tileBytes = byteSamples.length ? byteSamples[0] : (reg.dir === 'write' ? 16384 : 32768);
-      reg.tileBytes = tileBytes;
+      reg.tileBytes = byteSamples.length ? byteSamples[0] : (reg.dir === 'write' ? 16384 : 32768);
       reg.tileCount = reg.events.length;
-      reg.totalBytes = reg.events.reduce((s, e) => s + (e.bytes || tileBytes), 0);
-
-      // Visual column count reflects real Tile granularity so 64KB > 32KB > 16KB > 2-8KB
-      let cols = tileBytes >= 65536 ? 2 : (tileBytes >= 32768 ? 4 : (tileBytes >= 16384 ? 6 : 6));
-      if (reg.tileCount <= 2) cols = Math.max(2, reg.tileCount);
-      else if (reg.tileCount <= 4 && cols > 4) cols = 4;
-      reg.cols = cols;
-      reg.rows = Math.max(1, Math.ceil(reg.tileCount / cols));
-      reg.baseRowH = tileBytes >= 65536 ? 24 : (tileBytes >= 32768 ? 20 : (tileBytes >= 16384 ? 15 : 13));
-      reg.desiredH = 22 + reg.rows * (reg.baseRowH + 2) + 8;
+      reg.totalBytes = reg.events.reduce((s, e) => s + (e.bytes || reg.tileBytes), 0);
     }
 
-    // Scale vertical heights neatly to fit inside GM container without overflow
-    const gapBetween = 6;
-    const totalGap = Math.max(0, regions.length - 1) * gapBetween;
-    const sumDesired = regions.reduce((s, r) => s + r.desiredH, 0);
-    const scaleY = sumDesired > 0 ? Math.min(1.22, (availH - totalGap) / sumDesired) : 1;
+    // Pick smallest power-of-2 gmCellKb (starting at 1 KB = 1:1 with on-chip!) so all regions fit in gridRows
+    let gmCellKb = 1;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      let rowsNeeded = 0;
+      for (const reg of regions) {
+        const tc = Math.max(1, Math.ceil(reg.tileBytes / (gmCellKb * 1024)));
+        const { tw, th } = pickGmTileBlockShape(tc, gridCols);
+        const perBand = Math.max(1, Math.floor(gridCols / tw));
+        rowsNeeded += Math.ceil(reg.tileCount / perBand) * th;
+      }
+      if (rowsNeeded <= gridRows) break;
+      gmCellKb *= 2;
+    }
 
-    let curY = topStart;
+    // Pack regions & tiles cleanly onto exact integer (col, row) grid cells
+    let curRow = 0;
     for (const reg of regions) {
-      const regH = Math.max(38, Math.floor(reg.desiredH * scaleY));
-      reg.rect = [innerX, curY, innerW, regH];
-      const gridPadX = 5;
-      const gridTop = curY + 20;
-      const gridW = innerW - gridPadX * 2;
-      const gridH = Math.max(14, regH - 25);
-      const cellGap = 2;
-      const cellW = Math.max(8, (gridW - cellGap * (reg.cols - 1)) / reg.cols);
-      const cellH = Math.max(7, Math.min(28, (gridH - cellGap * (reg.rows - 1)) / reg.rows));
+      const tileCells = Math.max(1, Math.ceil(reg.tileBytes / (gmCellKb * 1024)));
+      const { tw, th } = pickGmTileBlockShape(tileCells, gridCols);
+      const perBand = Math.max(1, Math.floor(gridCols / tw));
+      const bands = Math.ceil(reg.tileCount / perBand);
+      const startRow = curRow;
+      const usedRows = Math.min(gridRows - startRow, bands * th);
 
+      reg.tileCells = tileCells;
+      reg.startRow = startRow;
+      reg.rowSpan = usedRows;
+      reg.rect = [gx, gy + startRow * cs, gw, usedRows * cs];
       reg.tiles = [];
+
       let doneCount = 0;
       let activeCount = 0;
       for (let i = 0; i < reg.events.length; i++) {
         const ev = reg.events[i];
-        const col = i % reg.cols;
-        const row = Math.floor(i / reg.cols);
-        const tx = innerX + gridPadX + col * (cellW + cellGap);
-        const ty = gridTop + row * (cellH + cellGap);
+        const band = Math.floor(i / perBand);
+        const colInBand = i % perBand;
+        const c0 = colInBand * tw;
+        const r0 = startRow + band * th;
+        if (r0 >= gridRows) break;
+        const clampedTh = Math.min(th, gridRows - r0);
+        const tx = gx + c0 * cs;
+        const ty = gy + r0 * cs;
         const endUs = ev.startUs + ev.durUs;
         let state = 'idle';
         let progress = 0;
@@ -573,7 +615,11 @@
           role: reg.role,
           state,
           progress,
-          rect: [tx, ty, cellW, cellH]
+          c0,
+          r0,
+          tw,
+          th: clampedTh,
+          rect: [tx, ty, tw * cs, clampedTh * cs]
         };
         reg.tiles.push(tile);
         eventTileMap.set(ev.id, tile);
@@ -581,10 +627,10 @@
       }
       reg.doneCount = doneCount;
       reg.activeCount = activeCount;
-      curY += regH + gapBetween;
+      curRow = Math.min(gridRows, startRow + usedRows);
     }
 
-    return { regions, eventTileMap, activeTiles };
+    return { regions, eventTileMap, activeTiles, gmCellKb, gridCols, gridRows, cs };
   }
 
   /**
@@ -736,7 +782,7 @@
           const tag = ev.tensorName ? `${ev.tensorName}${sz ? ' ' + sz : ''}` : sz;
           return `<div class="i-line" data-evid="${ev.id}" title="${escHtml(ev.tensorName || '')} ${sz} ${ev.bankGroup || ''}">
             <span class="i-cyc">${ev.startCycle}c</span>
-            <span class="i-pipe" style="background:${lane.color}">${lane.subcore}·${lane.short}</span>
+            <span class="i-pipe" style="background:${lane.color}">${fmtSubcore(lane.subcore)}·${lane.short}</span>
             <span class="i-op">${escHtml(ev.opcode)}</span>
             <span class="i-tensor">${escHtml(tag)}</span>
             <span class="i-ln">${ev.srcLine ? 'L' + ev.srcLine : '—'}</span>
@@ -958,13 +1004,14 @@
       ctx.fillStyle = cellState.overflow ? '#dc2626' : (cellState.usedCells > 0 ? '#1e293b' : '#64748b');
 
       if (u.id === 'AIV1.UB') {
-        // Place cleanly at top-right of AIV1.UB above BG ruler
         ctx.textAlign = 'left';
-        ctx.fillText(`UB · ${capTxt} (${cellState.usedCells}/${cellState.totalCells}格)`, x, y - 14);
+        ctx.fillText(`UB0 · ${capTxt} (${cellState.usedCells}/${cellState.totalCells}格)`, x, y - 14);
       } else if (u.id === 'AIV2.UB') {
-        // Place cleanly at bottom-left below BG ruler
         ctx.textAlign = 'left';
-        ctx.fillText(`UB · ${capTxt} (${cellState.usedCells}/${cellState.totalCells}格)`, x, y + bh + 21);
+        ctx.fillText(`UB1 · ${capTxt} (${cellState.usedCells}/${cellState.totalCells}格)`, x, y + bh + 21);
+      } else if (u.grid.labelPos === 'right') {
+        ctx.textAlign = 'left';
+        ctx.fillText(capTxt, x + bw + 5, y + bh / 2 + 3);
       } else {
         ctx.textAlign = 'left';
         ctx.fillText(capTxt, x, y - 4);
@@ -986,183 +1033,174 @@
       }
     }
 
-    // Single-Core GM Tensor & Tile Partitioning Panel (1 block = 1 transfer Tile granularity)
+    // Uniform Fine Small-Cell GM Grid (16x90 seamless 8x8px cells, colored by Tensor Zone & Tile)
     function drawExternalGmUnit(ctx, u, gmModel, isLive, animPhase) {
       const [x, y, bw, bh] = u.rect;
-      ctx.save();
-      if (isLive) { ctx.shadowColor = 'rgba(220, 38, 38, 0.20)'; ctx.shadowBlur = 10; }
-      ctx.fillStyle = '#f8fafc';
-      ctx.strokeStyle = isLive ? '#dc2626' : '#cbd5e1';
-      ctx.lineWidth = isLive ? 1.6 : 1.1;
-      drawRoundRect(ctx, x, y, bw, bh, 7);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      const cols = gmModel ? gmModel.gridCols : 16;
+      const rows = gmModel ? gmModel.gridRows : 90;
+      const cs = gmModel ? gmModel.cs : 8;
+      const gmCellKb = gmModel ? gmModel.gmCellKb : 1;
 
-      // Top header: crisp red GM pill + single-core tile caption
+      // Pure white base grid
       ctx.save();
-      ctx.fillStyle = '#dc2626';
-      drawRoundRect(ctx, x + 7, y + 6, 30, 17, 4.5);
-      ctx.fill();
+      if (isLive) { ctx.shadowColor = 'rgba(220, 38, 38, 0.22)'; ctx.shadowBlur = 10; }
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 10px "Segoe UI Variable Text", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('GM', x + 22, y + 18);
-
-      ctx.fillStyle = '#334155';
-      ctx.font = '700 9.5px "Segoe UI Variable Text", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('单核 Tile 切分', x + 42, y + 17.5);
+      ctx.fillRect(x, y, bw, bh);
       ctx.restore();
 
-      // Render each Tensor Region with real transfer-granularity Tile Grid
+      // 1. Paint colored Tensor Zones & per-Tile lifecycle fills directly on the fine 8x8px cells
       gmTileHitBoxes = [];
       const regions = gmModel ? gmModel.regions : [];
       for (const reg of regions) {
-        const [rx, ry, rw, rh] = reg.rect;
         const rs = roleStyle(reg.role);
-        const isRegActive = reg.activeCount > 0;
-
-        // Region card container
-        ctx.save();
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = isRegActive ? rs.border : '#cbd5e1';
-        ctx.lineWidth = isRegActive ? 1.4 : 0.9;
-        drawRoundRect(ctx, rx, ry, rw, rh, 5);
-        ctx.fill();
-        ctx.stroke();
-
-        // Subtle tinted header strip inside region card
-        ctx.fillStyle = rs.fill;
-        ctx.globalAlpha = 0.55;
-        drawRoundRect(ctx, rx + 0.5, ry + 0.5, rw - 1, 16, 4);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-
-        // Region title + exact tile granularity readout (e.g. "32KB×12")
-        ctx.fillStyle = rs.border;
-        ctx.beginPath();
-        ctx.arc(rx + 7, ry + 8.5, 2.8, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#0f172a';
-        ctx.font = '700 8.5px "Segoe UI Variable Text", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(reg.name, rx + 13, ry + 11.5, rw - 68);
-
-        const granTxt = `${PipelineIR.fmtBytes(reg.tileBytes).replace(' ', '')}×${reg.tileCount}`;
-        ctx.fillStyle = rs.text;
-        ctx.font = '700 7.8px "Cascadia Mono", monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(granTxt, rx + rw - 5, ry + 11.5);
-        ctx.restore();
-
-        // Draw every Tile cell inside this Tensor Region
         for (const tile of reg.tiles) {
           const [tx, ty, tw, th] = tile.rect;
-          const isHovered = hoverGmTileId === tile.id;
-          ctx.save();
-
           if (tile.state === 'reading') {
             ctx.fillStyle = rs.fill;
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.fill();
-            // Active sweep fill showing read progress
-            ctx.save();
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.clip();
+            ctx.fillRect(tx, ty, tw, th);
             ctx.fillStyle = rs.border;
-            ctx.globalAlpha = 0.25 + 0.18 * Math.sin(animPhase * 6);
+            ctx.globalAlpha = 0.26 + 0.16 * Math.sin(animPhase * 6);
             ctx.fillRect(tx, ty, tw * tile.progress, th);
-            ctx.restore();
-            ctx.strokeStyle = rs.border;
-            ctx.lineWidth = 1.6;
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.stroke();
+            ctx.globalAlpha = 1;
           } else if (tile.state === 'writing') {
-            ctx.fillStyle = '#ffffff';
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.fill();
-            ctx.save();
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.clip();
+            ctx.fillStyle = rs.fill;
+            ctx.globalAlpha = 0.28;
+            ctx.fillRect(tx, ty, tw, th);
+            ctx.globalAlpha = 1;
             ctx.fillStyle = rs.fill;
             ctx.fillRect(tx, ty, tw * tile.progress, th);
             ctx.fillStyle = rs.border;
             ctx.globalAlpha = 0.28 + 0.16 * Math.sin(animPhase * 6);
             ctx.fillRect(tx, ty, tw * tile.progress, th);
-            ctx.restore();
-            ctx.strokeStyle = rs.border;
-            ctx.lineWidth = 1.6;
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.stroke();
+            ctx.globalAlpha = 1;
           } else if (tile.state === 'written') {
             ctx.fillStyle = rs.fill;
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.fill();
-            ctx.strokeStyle = rs.border;
-            ctx.globalAlpha = 0.78;
-            ctx.lineWidth = 0.95;
-            ctx.stroke();
+            ctx.globalAlpha = 0.96;
+            ctx.fillRect(tx, ty, tw, th);
+            ctx.globalAlpha = 1;
           } else if (tile.state === 'read_done') {
             ctx.fillStyle = rs.fill;
-            ctx.globalAlpha = 0.58;
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.fill();
-            ctx.strokeStyle = rs.border;
-            ctx.globalAlpha = 0.45;
-            ctx.lineWidth = 0.8;
-            ctx.stroke();
+            ctx.globalAlpha = 0.78;
+            ctx.fillRect(tx, ty, tw, th);
+            ctx.globalAlpha = 1;
           } else {
-            // Idle (not yet read / empty output slot)
-            ctx.fillStyle = reg.dir === 'write' ? '#f8fafc' : '#ffffff';
-            drawRoundRect(ctx, tx, ty, tw, th, 2.5);
-            ctx.fill();
-            ctx.strokeStyle = '#cbd5e1';
-            ctx.lineWidth = 0.8;
-            if (reg.dir === 'write') ctx.setLineDash([2, 1.5]);
-            ctx.stroke();
-            ctx.setLineDash([]);
+            // Idle: soft colored wash for input tensors, very pale green tint for unwritten output slots
+            ctx.fillStyle = rs.fill;
+            ctx.globalAlpha = reg.dir === 'write' ? 0.26 : 0.48;
+            ctx.fillRect(tx, ty, tw, th);
+            ctx.globalAlpha = 1;
           }
+        }
+      }
 
-          // Hover ring
+      // 2. One batched seamless fine hairline grid across ALL 16x90 cells (identical style to L1/UB/L0!)
+      ctx.save();
+      ctx.beginPath();
+      for (let c = 1; c < cols; c++) {
+        const gx = x + c * cs + 0.5;
+        ctx.moveTo(gx, y);
+        ctx.lineTo(gx, y + bh);
+      }
+      for (let r = 1; r < rows; r++) {
+        const gy = y + r * cs + 0.5;
+        ctx.moveTo(x, gy);
+        ctx.lineTo(x + bw, gy);
+      }
+      ctx.strokeStyle = '#d1d5db';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Crisp Tile boundary outlines + active/hover highlights + centered Tensor Zone pill badges
+      for (const reg of regions) {
+        const rs = roleStyle(reg.role);
+        const [rx, ry, rw, rh] = reg.rect;
+
+        // Subtle per-tile borders so each transfer Tile block (e.g. 32KB = 8x4 cells) is clearly delineated
+        for (const tile of reg.tiles) {
+          const [tx, ty, tw, th] = tile.rect;
+          const isActive = tile.state === 'reading' || tile.state === 'writing';
+          const isHovered = hoverGmTileId === tile.id;
+          ctx.save();
           if (isHovered) {
             ctx.strokeStyle = '#0f172a';
             ctx.lineWidth = 1.6;
-            drawRoundRect(ctx, tx - 0.5, ty - 0.5, tw + 1, th + 1, 3);
-            ctx.stroke();
+            ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+          } else if (isActive) {
+            ctx.strokeStyle = rs.border;
+            ctx.lineWidth = 1.65;
+            ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+          } else {
+            ctx.strokeStyle = rs.border;
+            ctx.globalAlpha = tile.state === 'written' ? 0.42 : 0.24;
+            ctx.lineWidth = 0.75;
+            ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
           }
+          ctx.restore();
+        }
 
-          // Tile index label (T0, T1...) when cell is large enough to stay crisp
-          if (tw >= 18 && th >= 11) {
-            ctx.fillStyle = (tile.state === 'reading' || tile.state === 'writing')
-              ? rs.text
-              : (tile.state === 'idle' ? '#94a3b8' : rs.text);
-            ctx.font = (tile.state === 'reading' || tile.state === 'writing')
-              ? '700 7.8px "Cascadia Mono", monospace'
-              : '600 7.2px "Cascadia Mono", monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(tile.label, tx + tw / 2, ty + th / 2 + 2.6);
-          }
+        // Crisp horizontal separator line between distinct Tensor Zones
+        if (reg.startRow > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(x, ry + 0.5);
+          ctx.lineTo(x + bw, ry + 0.5);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Centered floating pill badge on each colored Tensor Zone (matching L1 / UB / L0C badge style!)
+        if (rh >= 14) {
+          const shortName = reg.name.replace(/\s*(矩阵|输出|激活块|权重块|输入Tile)$/, '');
+          const badgeTxt = rh >= 26
+            ? `${shortName} · ${PipelineIR.fmtBytes(reg.tileBytes).replace(' ', '')}×${reg.tileCount}`
+            : `${shortName} (${reg.tileCount})`;
+          ctx.save();
+          ctx.font = '700 8.5px "Segoe UI Variable Text", sans-serif';
+          const pw = Math.min(bw - 8, ctx.measureText(badgeTxt).width + 10);
+          const ph = 14;
+          const px = rx + (rw - pw) / 2;
+          const py = ry + (rh - ph) / 2;
+          ctx.shadowColor = 'rgba(255,255,255,0.92)';
+          ctx.shadowBlur = 4;
+          ctx.fillStyle = rs.border;
+          drawRoundRect(ctx, px, py, pw, ph, 4);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.fillText(badgeTxt, rx + rw / 2, py + 10, pw - 4);
           ctx.restore();
         }
       }
 
-      if (!regions.length) {
-        ctx.save();
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '600 9.5px "Segoe UI Variable Text", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('无片外 GM 搬运事件', x + bw / 2, y + bh / 2);
-        ctx.restore();
-      }
-
-      // Subtle spec footer at bottom of GM
+      // 4. Outer crisp border of GM grid
       ctx.save();
+      ctx.strokeStyle = isLive ? '#dc2626' : '#94a3b8';
+      ctx.lineWidth = isLive ? 1.6 : 1.0;
+      ctx.strokeRect(x, y, bw, bh);
+
+      // Top external header above GM: red GM pill + exact cell scale
+      ctx.fillStyle = '#dc2626';
+      drawRoundRect(ctx, x, y - 20, 28, 16, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 9.5px "Segoe UI Variable Text", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('GM', x + 14, y - 8.5);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 8.5px "Cascadia Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`单核 · 1格=${gmCellKb}KB`, x + 33, y - 9);
+
+      // Bottom spec footer cleanly below GM
       ctx.fillStyle = '#64748b';
       ctx.font = '600 8px "Cascadia Mono", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(u.sublabel || '96GiB · 4TB/s', x + bw / 2, y + bh - 6);
+      ctx.fillText(u.sublabel || '96GiB · 4TB/s', x + bw / 2, y + bh + 13);
       ctx.restore();
     }
 
@@ -1437,8 +1475,11 @@
           markPath('path_l0c_to_fixp', ev);
           ['AIC.L0C', 'AIC.FixP'].forEach(u => markUnit(u, ev));
         } else if (ev.pipe === 'VECTOR') {
-          const regId = ev.subcore === 'AIV2' ? 'AIV2.REG' : 'AIV1.REG';
-          const vecId = ev.subcore === 'AIV2' ? 'AIV2.VECTOR' : 'AIV1.VECTOR';
+          const isV1 = ev.subcore === 'AIV2';
+          const regId = isV1 ? 'AIV2.REG' : 'AIV1.REG';
+          const vecId = isV1 ? 'AIV2.VECTOR' : 'AIV1.VECTOR';
+          markPath(isV1 ? 'path_aiv2_vec_wb' : 'path_aiv1_vec_wb', ev);
+          markPath(isV1 ? 'path_aiv2_vec_reg' : 'path_aiv1_vec_reg', ev);
           markUnit(regId, ev);
           markUnit(vecId, ev);
         }
@@ -1527,7 +1568,9 @@
           drawTilePacket(ctx, p.points, ev, rs, state.animPhase);
 
           const skipCapsule = (ev.pipe === 'CUBE' && (p.id === 'path_l0_to_cube' || p.id === 'path_l0b_to_cube'))
-            || p.id === 'path_gm_to_l2' || p.id === 'path_l2_to_gm';
+            || p.id === 'path_gm_to_l2' || p.id === 'path_l2_to_gm'
+            || p.id === 'path_aiv1_vec_wb' || p.id === 'path_aiv2_vec_wb'
+            || p.id === 'path_aiv1_vec_reg' || p.id === 'path_aiv2_vec_reg';
           if (!skipCapsule) {
             let pathLen = 0;
             for (let i = 0; i < p.points.length - 1; i++) {
@@ -1631,16 +1674,17 @@
             const [tx, ty, tw, th] = tile.rect;
             const rs = roleStyle(tile.role);
             const portY = tile.dir === 'write' ? 416 : 360;
+            const railX = tile.dir === 'write' ? (gmRight + 10) : (gmRight + 6);
             ctx.save();
             ctx.strokeStyle = rs.border;
             ctx.lineWidth = 1.4;
-            ctx.globalAlpha = 0.72;
+            ctx.globalAlpha = 0.78;
             ctx.setLineDash([3, 2]);
             ctx.beginPath();
             ctx.moveTo(tx + tw, ty + th / 2);
-            ctx.lineTo(gmRight - 2, ty + th / 2);
-            ctx.lineTo(gmRight - 2, portY);
-            ctx.lineTo(gmRight, portY);
+            ctx.lineTo(railX, ty + th / 2);
+            ctx.lineTo(railX, portY);
+            ctx.lineTo(gmRight + 14, portY);
             ctx.stroke();
             ctx.restore();
           }
@@ -1744,10 +1788,12 @@
 
       const activeList = document.getElementById('coreActiveInstList');
       if (activeList) {
-        if (!snap.active.length) {
+        const displayEvents = snap.active.filter(ev => ev.pipe !== 'SCALAR' && ev.pipe !== 'SYNC');
+        const listEvents = displayEvents.length ? displayEvents : snap.active;
+        if (!listEvents.length) {
           activeList.innerHTML = '<div class="empty-note">当前 Cycle 处于空闲 / 同步间隙</div>';
         } else {
-          activeList.innerHTML = snap.active.map(ev => {
+          activeList.innerHTML = listEvents.map(ev => {
             const lane = LANES[ev.laneId];
             const rs = roleStyle(ev.tensorRole);
             const sz = PipelineIR.fmtBytes(ev.bytes);
@@ -1756,7 +1802,7 @@
             return `
               <div class="mon-inst">
                 <div class="mon-inst-top">
-                  <span class="mon-pipe" style="background:${lane.color}">${lane.subcore} · ${lane.short}</span>
+                  <span class="mon-pipe" style="background:${lane.color}">${fmtSubcore(lane.subcore)} · ${lane.short}</span>
                   <span class="mon-slot ${ev.slot.toLowerCase()}">${ev.slot}</span>
                   <span class="mon-ln">${ev.srcLine ? 'L' + ev.srcLine : 'IR'}</span>
                 </div>
@@ -1767,7 +1813,7 @@
                   ${ev.l2Policy ? `<span class="mon-meta-chip l2">${escHtml(ev.l2Policy)}</span>` : ''}
                 </div>
                 <div class="mon-inst-op mono">${escHtml(ev.opcode)}${ev.layout ? ' · ' + escHtml(ev.layout) : ''}</div>
-                <div class="mon-inst-path">${escHtml(ev.srcMem)} → ${escHtml(ev.dstMem)}${bwTxt ? ' · ' + bwTxt : ''}</div>
+                <div class="mon-inst-path">${escHtml(fmtMem(ev.srcMem))} → ${escHtml(fmtMem(ev.dstMem))}${bwTxt ? ' · ' + bwTxt : ''}</div>
               </div>
             `;
           }).join('');
@@ -1781,8 +1827,8 @@
           ['AIC.L0A', 'L0A (64KB)'],
           ['AIC.L0B', 'L0B (64KB)'],
           ['AIC.L0C', 'L0C Accum (256KB)'],
-          ['AIV1.UB', 'AIV1 UB (256KB)'],
-          ['AIV2.UB', 'AIV2 UB (256KB)']
+          ['AIV1.UB', 'AIV0 UB0 (256KB)'],
+          ['AIV2.UB', 'AIV1 UB1 (256KB)']
         ];
         bufList.innerHTML = items.map(([id, lbl]) => {
           const cs = cellMap.get(id);
@@ -1813,7 +1859,7 @@
         if (snap.stalled.length) {
           stallBox.className = 'stall-box warn';
           stallBox.innerHTML = `<strong>⚠ 检测到流水阻塞 (${snap.stalled.length})</strong>` +
-            snap.stalled.map(s => `<div>${escHtml(s.subcore)}·${escHtml(s.opcode)} · ${escHtml(s.stallReason || 'WaitFlag')} (${s.stallCycles} cyc)</div>`).join('');
+            snap.stalled.map(s => `<div>${escHtml(fmtSubcore(s.subcore))}·${escHtml(s.opcode)} · ${escHtml(s.stallReason || 'WaitFlag')} (${s.stallCycles} cyc)</div>`).join('');
         } else {
           stallBox.className = 'stall-box ok';
           stallBox.innerHTML = `<strong>✓ 当前拍无同步阻塞</strong><div>流水并行推进中（可点底部「⚡ 下一阻塞」定位空泡）</div>`;
@@ -1828,7 +1874,8 @@
       ctx.clearRect(0, 0, w, h);
 
       const ver = getActiveVersion();
-      const total = Math.max(0.001, host.state.totalSpan);
+      // Fit active version's actual event span edge-to-edge so no dead trailing blank space remains
+      const total = getVersionSpan(ver, host.state.totalSpan);
       for (const ev of ver.events) {
         const x = (ev.startUs / total) * w;
         const bw = Math.max(1.5, (ev.durUs / total) * w);
@@ -1839,7 +1886,7 @@
       }
       ctx.globalAlpha = 1;
 
-      const px = (host.state.playhead / total) * w;
+      const px = Math.min(w - 1, (host.state.playhead / total) * w);
       ctx.strokeStyle = '#dc2626';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
@@ -1891,9 +1938,9 @@
             hoverTarget = null;
             const stateMap = {
               idle: tile.dir === 'write' ? '等待写回 (空)' : '尚未搬运',
-              reading: `正在经 ${ev.pipe} 搬入 ${ev.dstMem} (${Math.round(tile.progress * 100)}%)`,
-              read_done: `已加载至 ${ev.dstMem}`,
-              writing: `正在经 ${ev.pipe} 从 ${ev.srcMem} 写回 (${Math.round(tile.progress * 100)}%)`,
+              reading: `正在经 ${ev.pipe} 搬入 ${fmtMem(ev.dstMem)} (${Math.round(tile.progress * 100)}%)`,
+              read_done: `已加载至 ${fmtMem(ev.dstMem)}`,
+              writing: `正在经 ${ev.pipe} 从 ${fmtMem(ev.srcMem)} 写回 (${Math.round(tile.progress * 100)}%)`,
               written: '已完成写回 GM'
             };
             const cellsEq = Math.max(1, Math.ceil((tile.bytes || 0) / 1024));
@@ -1901,7 +1948,7 @@
               <strong>GM · ${escHtml(tile.region.name)} · Tile ${escHtml(tile.label)}</strong>
               <div class="tt-row"><span>切分粒度</span><b>${PipelineIR.fmtBytes(tile.bytes)} (= 片上 ${cellsEq} 格)</b></div>
               <div class="tt-row"><span>状态</span><b>${escHtml(stateMap[tile.state] || tile.state)}</b></div>
-              <div class="tt-row"><span>关联指令</span><b>${escHtml(ev.subcore)}·${escHtml(ev.opcode)} [${escHtml(ev.slot)}] · ${ev.startCycle}c</b></div>
+              <div class="tt-row"><span>关联指令</span><b>${escHtml(fmtSubcore(ev.subcore))}·${escHtml(ev.opcode)} [${escHtml(ev.slot)}] · ${ev.startCycle}c</b></div>
               ${ev.l2Policy ? `<div class="tt-row"><span>L2 策略</span><b>${escHtml(ev.l2Policy)}</b></div>` : ''}
               <div class="tt-hint">点击跳转到搬运该 Tile 的时钟拍</div>
             `);
@@ -1983,7 +2030,7 @@
             const ev = pHit.liveEvents[0];
             const sz = ev ? PipelineIR.fmtBytes(ev.bytes) : '';
             host.showTooltip(e.clientX, e.clientY, `
-              <strong>通路 · ${escHtml(p.label)} (${escHtml(p.from)} → ${escHtml(p.to)})</strong>
+              <strong>通路 · ${escHtml(p.label || p.pipe)} (${escHtml(fmtMem(p.from))} → ${escHtml(fmtMem(p.to))})</strong>
               ${ev ? `
                 <div class="tt-row"><span>搬运数据</span><b>${escHtml(ev.tensorName || ev.opcode)}${sz ? ' · ' + sz : ''}</b></div>
                 ${ev.bankGroup ? `<div class="tt-row"><span>BankGroup</span><b>${escHtml(ev.bankGroup)}</b></div>` : ''}
@@ -2044,7 +2091,8 @@
         const seek = (clientX) => {
           const rect = scrub.getBoundingClientRect();
           const r = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-          host.state.playhead = r * host.state.totalSpan;
+          const ver = getActiveVersion();
+          host.state.playhead = r * getVersionSpan(ver, host.state.totalSpan);
           renderFrame();
         };
         scrub.addEventListener('mousedown', (e) => { scrubbing = true; seek(e.clientX); });
