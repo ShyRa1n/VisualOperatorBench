@@ -303,15 +303,15 @@
             const bodyHtml = items.length ? items.map((a, idx) => {
               const cidIdx = clickLookup.push(a) - 1;
               return `
-                <button type="button" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击聚焦关联硬件泳道">
+                <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击聚焦关联硬件泳道">
                   <div class="alert-top">
                     <span class="alert-idx">告警${idx + 1}</span>
                     <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                   </div>
                   <div class="alert-title">${escHtml(a.title)}</div>
                   <div class="alert-detail">${escHtml(a.detail)}</div>
-                  <div class="alert-suggest">建议：${escHtml(a.suggestion)}</div>
-                </button>
+                  <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
+                </div>
               `;
             }).join('') : `
               <div class="alert-col-empty">
@@ -334,19 +334,22 @@
           }).join('');
 
           const pipeStCls = pipeCrit > 0 ? 'has-crit' : (pipeAlerts.length ? 'has-warn' : 'is-ok');
-          const pipeBodyHtml = pipeAlerts.length ? pipeAlerts.map((a, idx) => {
+          let breakIdx = 0;
+          let pipeIdx = 0;
+          const pipeBodyHtml = pipeAlerts.length ? pipeAlerts.map((a) => {
             const cidIdx = clickLookup.push(a) - 1;
-            const prefix = a.id && a.id.startsWith('pipe.break.') ? `断连${idx + 1}` : `流水${idx + 1}`;
+            const isBreak = a.id && a.id.startsWith('pipe.break.');
+            const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
             return `
-              <button type="button" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
                 <div class="alert-top">
                   <span class="alert-idx">${prefix}</span>
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
                 <div class="alert-title">${escHtml(a.title)}</div>
                 <div class="alert-detail">${escHtml(a.detail)}</div>
-                <div class="alert-suggest">建议：${escHtml(a.suggestion)}</div>
-              </button>
+                <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
+              </div>
             `;
           }).join('') : `
             <div class="alert-col-empty">
@@ -369,8 +372,10 @@
           `;
 
           colsEl.innerHTML = hwColsHtml + pipeColHtml;
-          colsEl.querySelectorAll('[data-col-alert]').forEach(btn => {
-            btn.onclick = () => triggerAlertAction(clickLookup[Number(btn.dataset.colAlert)]);
+          colsEl.querySelectorAll('[data-col-alert]').forEach(el => {
+            const act = () => triggerAlertAction(clickLookup[Number(el.dataset.colAlert)]);
+            el.onclick = act;
+            el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
           });
         }
       } else {
@@ -392,23 +397,25 @@
             const titleTxt = top ? top.title : '所有硬件与流水指标达标';
             const detailTxt = top ? `${top.thresholdText} · ${top.detail}` : `${entry.cycles.toLocaleString()} cycles · 运行健康`;
             return `
-              <button type="button" class="alert-item ${sev}" data-jump-core="${entry.coreId}" title="点击切换到 Core #${entry.coreId} 查看完整按单元告警">
+              <div role="button" tabindex="0" class="alert-item ${sev}" data-jump-core="${entry.coreId}" title="点击切换到 Core #${entry.coreId} 查看完整按单元告警">
                 <div class="alert-top">
                   <span class="alert-unit">C${String(entry.coreId).padStart(2, '0')}</span>
                   <span class="alert-thresh">硬件 ${entry.hwCount} · 流水 ${entry.pipeCount}</span>
                 </div>
                 <div class="alert-title">${escHtml(titleTxt)}</div>
                 <div class="alert-detail">${escHtml(detailTxt)}</div>
-              </button>
+              </div>
             `;
           }).join('');
-          allGridEl.querySelectorAll('[data-jump-core]').forEach(btn => {
-            btn.onclick = () => {
-              const cid = Number(btn.dataset.jumpCore);
+          allGridEl.querySelectorAll('[data-jump-core]').forEach(el => {
+            const act = () => {
+              const cid = Number(el.dataset.jumpCore);
               alertScope = 'single';
               document.querySelectorAll('#alertScopeSeg button').forEach(b => b.classList.toggle('active', b.dataset.scope === 'single'));
               host.selectCore(cid);
             };
+            el.onclick = act;
+            el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
           });
         }
       }

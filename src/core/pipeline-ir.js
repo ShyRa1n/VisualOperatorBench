@@ -836,11 +836,11 @@
         severity: ubAvg < 25 ? 'critical' : 'warn',
         metricName: 'UB 容量利用率',
         actualText: `${ubAvg.toFixed(1)}%`,
-        thresholdText: `< ${T.ubUtilMinPct}% 阈值`,
+        thresholdText: `低于 ${T.ubUtilMinPct}% 阈值`,
         unit: `${tag} · UB 利用率`,
-        title: `UB 利用率低（${ubAvg.toFixed(1)}% < ${T.ubUtilMinPct}% 阈值）`,
-        detail: `${tag} AIV1 UB=${res.ub0 ?? '—'}% / AIV2 UB=${res.ub1 ?? '—'}%，片上 UB 空间利用不充分，单次搬运/计算 Tile 偏小。`,
-        suggestion: '增大单次 AIV UB Tile 尺寸并启用 Double Buffer，充分利用 256 KB UB 容量以摊薄发射开销。',
+        title: `UB 利用率低（${ubAvg.toFixed(1)}%）`,
+        detail: `AIV1 UB ${res.ub0 ?? '—'}% · AIV2 UB ${res.ub1 ?? '—'}%，单次 Tile 偏小未充分利用片上 UB。`,
+        suggestion: '增大单次 UB Tile 尺寸并启用 Double Buffer。',
         targetCore: cid,
         targetLane: 7
       });
@@ -856,11 +856,11 @@
           severity: ubNoConflictPct < T.ubNoConflictCritPct ? 'critical' : 'warn',
           metricName: 'UB 无 Bank 冲突率',
           actualText: `${ubNoConflictPct.toFixed(1)}% (冲突 ${res.bankConflict.toFixed(1)}%)`,
-          thresholdText: `< ${T.ubNoConflictMinPct}% 阈值`,
+          thresholdText: `无冲突 < ${T.ubNoConflictMinPct}% 阈值`,
           unit: `${tag} · UB Bank Conflict`,
-          title: `Bank Conflict 过高（冲突 ${res.bankConflict.toFixed(1)}%，无冲突率 < ${T.ubNoConflictMinPct}% 阈值）`,
-          detail: `${tag} UB 读写端口同周期访问同一 Bank 导致流水停顿（AIV1 UB ${res.ub0 ?? '—'}% / AIV2 UB ${res.ub1 ?? '—'}%）。`,
-          suggestion: '对 UB 内多张量基址增加 32B/64B Padding 错开 Bank，避免向量三操作数落在同一 Bank。',
+          title: `Bank Conflict 过高（${res.bankConflict.toFixed(1)}%）`,
+          detail: `AIV1 UB ${res.ub0 ?? '—'}% · AIV2 UB ${res.ub1 ?? '—'}%，同周期读写争用同一 Bank。`,
+          suggestion: 'UB 张量基址增加 32B/64B Padding 错开 Bank。',
           targetCore: cid,
           targetLane: 7
         });
@@ -877,11 +877,11 @@
           severity: bgNoConflictPct < T.ubBgNoConflictCritPct ? 'critical' : 'warn',
           metricName: 'UB 无 BankGroup 冲突率',
           actualText: `${bgNoConflictPct.toFixed(1)}% (BG 冲突 ${res.bankGroupConflict.toFixed(1)}%)`,
-          thresholdText: `< ${T.ubBgNoConflictMinPct}% 阈值`,
+          thresholdText: `无冲突 < ${T.ubBgNoConflictMinPct}% 阈值`,
           unit: `${tag} · BankGroup 冲突`,
-          title: `BankGroup 冲突率过高（${res.bankGroupConflict.toFixed(1)}%，无冲突率 < ${T.ubBgNoConflictMinPct}% 阈值）`,
-          detail: `${tag} 并发指令命中相同 BankGroup 引发端口争用，降低 Vector/MTE3 有效吞吐。`,
-          suggestion: '将 Ping/Pong 缓冲与并发读写张量显式分配至不同 BankGroup（如 BG0-3 vs BG4-7）以消除争用。',
+          title: `BankGroup 冲突过高（${res.bankGroupConflict.toFixed(1)}%）`,
+          detail: `并发 Vector/MTE3 指令命中同一 BankGroup 引发端口争用。`,
+          suggestion: 'Ping/Pong 与并发读写张量分置不同 BankGroup（如 BG0-3 vs BG4-7）。',
           targetCore: cid,
           targetLane: 7
         });
@@ -900,11 +900,11 @@
         severity: crit ? 'critical' : 'warn',
         metricName: 'MTE Cacheline 利用率',
         actualText: `${cachelineUtil.toFixed(1)}%`,
-        thresholdText: `< ${T.mteCachelineMinPct}% 阈值`,
+        thresholdText: `低于 ${T.mteCachelineMinPct}% 阈值`,
         unit: `${tag} · MTE Cacheline`,
-        title: `Cacheline 未满（利用率 ${cachelineUtil.toFixed(1)}% < ${T.mteCachelineMinPct}% 阈值）`,
-        detail: `${tag} MTE2/MTE3 存在非 512B 对齐或小粒度跨步搬运，片外总线有效载荷偏低（GM 搬运占空 ${comp.transferGm.total.pct.toFixed(1)}%）。`,
-        suggestion: '将 GM↔L1/UB 搬运地址与长度对齐 512B Cacheline，合并零散小 Burst，优先使用连续排布或 NZ 格式。',
+        title: `Cacheline 未满（${cachelineUtil.toFixed(1)}%）`,
+        detail: `MTE2/MTE3 存在非 512B 对齐或小粒度跨步搬运（GM 占空 ${comp.transferGm.total.pct.toFixed(1)}%）。`,
+        suggestion: '对齐 GM 搬运至 512B 整倍并合并小 Burst，优先使用连续/NZ 排布。',
         targetCore: cid,
         targetLane: 0
       });
@@ -920,20 +920,21 @@
         severity: crit ? 'critical' : 'warn',
         metricName: 'MTE L2 缓存命中率',
         actualText: `${res.l2Hit.toFixed(1)}%`,
-        thresholdText: `< ${T.mteL2HitMinPct}% 阈值`,
+        thresholdText: `低于 ${T.mteL2HitMinPct}% 阈值`,
         unit: `${tag} · MTE L2`,
-        title: `L2 命中率低（${res.l2Hit.toFixed(1)}% < ${T.mteL2HitMinPct}% 阈值）`,
-        detail: `${tag} MTE2 GM 搬入存在较多 L2 缺失与片外带宽竞争（MTE2 占空 ${comp.transferGm.items[0].pct.toFixed(1)}%）。`,
-        suggestion: '对流式权重矩阵启用 L2 Bypass / Swizzle 分块，提升多核间输入激活的 L2 复用率。',
+        title: `L2 命中率低（${res.l2Hit.toFixed(1)}%）`,
+        detail: `MTE2 存在较多 L2 缺失与片外带宽竞争（MTE2 占空 ${comp.transferGm.items[0].pct.toFixed(1)}%）。`,
+        suggestion: '对流式权重启用 L2 Bypass / Swizzle 分块，提升多核 L2 复用。',
         targetCore: cid,
         targetLane: 0
       });
     }
 
-    // 3. SCALAR 单元 (Scalar 运算单元过多)
-    const scalarDurUs = (coreAnalysis.laneDurUs[5] || 0) + (coreAnalysis.laneDurUs[9] || 0) + (coreAnalysis.laneDurUs[13] || 0);
+    // 3. SCALAR 单元 (Scalar 运算单元过多 — use union across AIC/AIV1/AIV2 to avoid >100% double-counting)
+    const scalarEvents = events.filter(e => e.pipe === 'SCALAR');
+    const scalarDurUs = unionDuration(scalarEvents.map(e => [e.startUs, e.startUs + e.durUs]));
     const scalarTimePct = Math.min(100, (scalarDurUs / spanUs) * 100);
-    const scalarInstCount = events.filter(e => e.pipe === 'SCALAR').length;
+    const scalarInstCount = scalarEvents.length;
     const scalarInstPct = events.length > 0 ? (scalarInstCount / events.length) * 100 : 0;
     const nonScalarEffPct = Math.max(0, 100 - scalarTimePct);
     if (scalarTimePct > T.scalarMaxPct || scalarInstPct > T.scalarInstMaxPct) {
@@ -946,11 +947,11 @@
         severity: crit ? 'critical' : 'warn',
         metricName: '非 Scalar 有效占比 / Scalar 运算占比',
         actualText: `非标量 ${nonScalarEffPct.toFixed(1)}% (Scalar ${scalarTimePct.toFixed(1)}%)`,
-        thresholdText: `< ${T.scalarNonOverheadMinPct}% 阈值 (Scalar > ${T.scalarMaxPct}%)`,
+        thresholdText: `有效 < ${T.scalarNonOverheadMinPct}% 阈值`,
         unit: `${tag} · SCALAR`,
-        title: `Scalar 运算过多（时长 ${scalarTimePct.toFixed(1)}% > ${T.scalarMaxPct}% 阈值，指令 ${scalarInstPct.toFixed(1)}%）`,
-        detail: `${tag} 标量控制/地址计算指令过多（${scalarInstCount}/${events.length} 条），非标量有效占比 ${nonScalarEffPct.toFixed(1)}% 低于 ${T.scalarNonOverheadMinPct}% 阈值。`,
-        suggestion: '将地址偏移与循环边界计算移出内层 K-Tile 循环，展开短循环、合并细粒度 DMA 发射，可向量化算术下沉至 AIV。',
+        title: `Scalar 运算过多（${scalarTimePct.toFixed(1)}%）`,
+        detail: `标量指令 ${scalarInstCount}/${events.length} 条（${scalarInstPct.toFixed(1)}%），非标量有效占比 ${nonScalarEffPct.toFixed(1)}%。`,
+        suggestion: '地址与循环计算提出内层 Tile，展开短循环、合并细粒度 DMA 发射。',
         targetCore: cid,
         targetLane: 5
       });
@@ -969,11 +970,11 @@
         severity: crit ? 'critical' : 'warn',
         metricName: 'Cube 算力利用率',
         actualText: `${cubeUtilPct.toFixed(1)}%`,
-        thresholdText: `< ${T.cubeUtilMinPct}% 阈值`,
+        thresholdText: `低于 ${T.cubeUtilMinPct}% 阈值`,
         unit: `${tag} · CUBE`,
-        title: `Cube 利用率低（${cubeUtilPct.toFixed(1)}% < ${T.cubeUtilMinPct}% 阈值）`,
-        detail: `${tag} AIC 矩阵乘单元未打满（AIC 总活跃 ${cv.aicActivePct.toFixed(1)}%），存在等待 L0A/L0B 供数或受限间隙。`,
-        suggestion: '增大单次 M/N/K 分块粒度以提升算术强度，检查 L0A/L0B Double Buffer 预取是否及时供数。',
+        title: `Cube 利用率低（${cubeUtilPct.toFixed(1)}%）`,
+        detail: `AIC 总活跃 ${cv.aicActivePct.toFixed(1)}%，矩阵单元存在等待 L0A/L0B 供数间隙。`,
+        suggestion: '增大 M/N/K 分块提升算术强度，检查 L0A/L0B 双缓冲预取。',
         targetCore: cid,
         targetLane: 2
       });
@@ -989,11 +990,11 @@
           severity: l1HeadroomPct < T.l1HeadroomCritPct ? 'critical' : 'warn',
           metricName: 'L1 缓存余量',
           actualText: `${l1HeadroomPct.toFixed(0)}% (水位 ${res.l1}%)`,
-          thresholdText: `< ${T.l1HeadroomMinPct}% 阈值`,
+          thresholdText: `低于 ${T.l1HeadroomMinPct}% 阈值`,
           unit: `${tag} · AIC L1`,
-          title: `L1 余量不足（余量 ${l1HeadroomPct.toFixed(0)}% < ${T.l1HeadroomMinPct}% 阈值）`,
-          detail: `${tag} AIC L1 缓存水位达 ${res.l1}%，接近 512 KB 上限，可能限制 K-Tile Double Buffer 驻留。`,
-          suggestion: '适度缩减单次 L1 驻留块或采用按需 L1→L0A/L0B 释放策略以留出双缓冲空间。',
+          title: `L1 余量不足（余量 ${l1HeadroomPct.toFixed(0)}%）`,
+          detail: `AIC L1 水位达 ${res.l1}%（近 512 KB 上限），制约 K-Tile 双缓冲驻留。`,
+          suggestion: '适度缩减单次 L1 驻留块或按需释放 L1→L0A/L0B。',
           targetCore: cid,
           targetLane: 1
         });
@@ -1013,11 +1014,11 @@
         severity: crit ? 'critical' : 'warn',
         metricName: 'Vector 算力利用率',
         actualText: `${vecPeakPct.toFixed(1)}%`,
-        thresholdText: `< ${T.vectorUtilMinPct}% 阈值`,
+        thresholdText: `低于 ${T.vectorUtilMinPct}% 阈值`,
         unit: `${tag} · VECTOR`,
-        title: `Vector 利用率低（${vecPeakPct.toFixed(1)}% < ${T.vectorUtilMinPct}% 阈值）`,
-        detail: `${tag} 双向量子核未饱和（AIV1=${cv.aiv1ActivePct.toFixed(1)}%, AIV2=${cv.aiv2ActivePct.toFixed(1)}%）。`,
-        suggestion: '提升单条向量指令处理宽度（256B 满宽发射），减少小尾块与标量分支。',
+        title: `Vector 利用率低（${vecPeakPct.toFixed(1)}%）`,
+        detail: `AIV1=${cv.aiv1ActivePct.toFixed(1)}% · AIV2=${cv.aiv2ActivePct.toFixed(1)}%，向量核未饱和。`,
+        suggestion: '提升向量指令 256B 满宽发射率，减少尾块与标量分支。',
         targetCore: cid,
         targetLane: 7
       });
@@ -1033,11 +1034,11 @@
         severity: aivSymmetryPct < 80 ? 'critical' : 'warn',
         metricName: 'AIV1/AIV2 对称度',
         actualText: `${aivSymmetryPct.toFixed(1)}%`,
-        thresholdText: `< ${T.aivSymmetryMinPct}% 阈值`,
+        thresholdText: `低于 ${T.aivSymmetryMinPct}% 阈值`,
         unit: `${tag} · AIV1/AIV2`,
-        title: `AIV1/AIV2 对称度低（${aivSymmetryPct.toFixed(1)}% < ${T.aivSymmetryMinPct}% 阈值）`,
-        detail: `${tag} AIV1=${cv.aiv1ActivePct.toFixed(1)}% vs AIV2=${cv.aiv2ActivePct.toFixed(1)}%，双向量核任务切分不均。`,
-        suggestion: '按行/列均分 AIV1 与 AIV2 处理的 UB Tile，消除单侧向量核长尾。',
+        title: `AIV1/2 对称度低（${aivSymmetryPct.toFixed(1)}%）`,
+        detail: `AIV1=${cv.aiv1ActivePct.toFixed(1)}% vs AIV2=${cv.aiv2ActivePct.toFixed(1)}%，双向量核切分不均。`,
+        suggestion: '按行/列均分 AIV1 与 AIV2 的 UB Tile 负载。',
         targetCore: cid,
         targetLane: cv.aiv1ActivePct > cv.aiv2ActivePct ? 7 : 11
       });
@@ -1058,11 +1059,11 @@
         severity: bk.gapPct >= 10 ? 'critical' : 'warn',
         metricName: `${bk.laneName} 流水连续率`,
         actualText: `空断 ${bk.gapUs.toFixed(2)}μs (连续率 ${continuityPct.toFixed(1)}%)`,
-        thresholdText: `< ${minContPct}% 阈值`,
+        thresholdText: `低于 ${minContPct}% 阈值`,
         unit: `断连${idx + 1} · ${bk.laneName}`,
-        title: `断连${idx + 1}: ${bk.laneName} 空断 ${bk.gapUs.toFixed(2)}μs（@${bk.startUs.toFixed(2)}→${bk.endUs.toFixed(2)}μs）`,
-        detail: `${bk.prevOp} → ${bk.nextOp} 之间出现 ${bk.gapPct.toFixed(1)}% 流水断档（连续率 ${continuityPct.toFixed(1)}% < ${minContPct}% 阈值）。`,
-        suggestion: `在 ${bk.startUs.toFixed(2)}μs 处提前预取上一级搬运/放宽 WaitFlag，消除 ${bk.laneName} 断档。`,
+        title: `${bk.laneName} 空断 ${bk.gapUs.toFixed(2)}μs`,
+        detail: `@${bk.startUs.toFixed(2)}→${bk.endUs.toFixed(2)}μs（${bk.prevOp}→${bk.nextOp}），连续率 ${continuityPct.toFixed(1)}%。`,
+        suggestion: `提前预取上一级搬运或放宽 ${bk.startUs.toFixed(2)}μs 处 WaitFlag。`,
         targetCore: cid,
         targetLane: bk.laneId,
         jumpTimeUs: bk.startUs + bk.gapUs * 0.5
@@ -1080,11 +1081,11 @@
         severity: overlapPct < T.overlapCritPct ? 'critical' : 'warn',
         metricName: '流水掩盖率',
         actualText: `${overlapPct.toFixed(1)}%`,
-        thresholdText: `< ${T.overlapMinPct}% 阈值`,
+        thresholdText: `低于 ${T.overlapMinPct}% 阈值`,
         unit: `${tag} · 流水掩盖`,
-        title: `流水掩盖率低于 ${T.overlapMinPct}% 阈值（当前 ${overlapPct.toFixed(1)}%）`,
-        detail: `${tag} 搬运与计算重叠不足（瓶颈：${coreAnalysis.bound.bottleneckPipe}）。`,
-        suggestion: '引入 Ping-Pong Double Buffer，提前 1~2 拍发射下一 Tile 的 MTE2/MTE1 预取以隐藏访存延迟。',
+        title: `流水掩盖率偏低（${overlapPct.toFixed(1)}%）`,
+        detail: `搬运与计算重叠不足，主瓶颈为 ${coreAnalysis.bound.bottleneckPipe}。`,
+        suggestion: '开启 Ping-Pong 双缓冲，提前 1~2 拍预取下一 Tile。',
         targetCore: cid,
         targetLane: 0
       });
@@ -1101,11 +1102,11 @@
         severity: effectiveExecPct < T.effectiveExecCritPct ? 'critical' : 'warn',
         metricName: '有效执行占比(非空泡)',
         actualText: `${effectiveExecPct.toFixed(1)}%`,
-        thresholdText: `< ${T.effectiveExecMinPct}% 阈值`,
+        thresholdText: `低于 ${T.effectiveExecMinPct}% 阈值`,
         unit: `${tag} · 同步空泡`,
-        title: `有效执行占比低于 ${T.effectiveExecMinPct}% 阈值（空泡 ${cv.syncWaitPct.toFixed(1)}%）`,
-        detail: `${tag} 存在较多 WaitFlag / SSBuf 核间同步间隙，导致计算单元空等。`,
-        suggestion: '放宽细粒度 SetFlag/WaitFlag 同步点，改为基于 Ping-Pong 槽位的粗粒度异步流水同步。',
+        title: `有效执行占比低（空泡 ${cv.syncWaitPct.toFixed(1)}%）`,
+        detail: `WaitFlag / SSBuf 核间同步间隙较多，导致计算单元空等。`,
+        suggestion: '放宽细粒度同步点，改为基于 Ping-Pong 槽位的异步同步。',
         targetCore: cid,
         targetLane: 5
       });
@@ -1123,11 +1124,11 @@
         severity: concurrency < 1.3 ? 'critical' : 'warn',
         metricName: '核内流水并发度',
         actualText: `${concurrency.toFixed(2)}×`,
-        thresholdText: `< ${T.concurrencyMin}× 阈值`,
+        thresholdText: `低于 ${T.concurrencyMin}× 阈值`,
         unit: `${tag} · 流水并发`,
-        title: `核内并发度低于 ${T.concurrencyMin}× 阈值（当前 ${concurrency.toFixed(2)}×）`,
-        detail: `${tag} 同一时刻平均仅有 ${concurrency.toFixed(2)} 条通道并行工作，存在串行依赖链。`,
-        suggestion: '打破 MTE2 → MTE1 → Cube → FixP → Vector 串行依赖，实现多阶段跨迭代流水排程。',
+        title: `核内并发度低（${concurrency.toFixed(2)}×）`,
+        detail: `平均仅 ${concurrency.toFixed(2)} 条通道并行工作，存在串行依赖链。`,
+        suggestion: '跨迭代交错排程 MTE2/MTE1/Cube/FixP/Vector 阶段。',
         targetCore: cid,
         targetLane: 2
       });
@@ -1143,11 +1144,11 @@
         severity: c.loadBalancePct < 78 ? 'critical' : 'warn',
         metricName: '多核负载均衡度',
         actualText: `${c.loadBalancePct.toFixed(1)}%`,
-        thresholdText: `< ${T.loadBalanceMinPct}% 阈值`,
+        thresholdText: `低于 ${T.loadBalanceMinPct}% 阈值`,
         unit: `${tag} · 多核均衡`,
-        title: `多核负载均衡低于 ${T.loadBalanceMinPct}% 阈值（当前 ${c.loadBalancePct.toFixed(1)}%）`,
-        detail: `全局均值 ${c.avgCycles.toLocaleString()} cyc vs 最慢核 Core #${c.criticalCoreId} ${c.maxCycles.toLocaleString()} cyc；本核 ${coreCyc.toLocaleString()} cyc（${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%）。`,
-        suggestion: `采用动态任务分派或调整 Block 切分，将最慢核 Core #${c.criticalCoreId} 冗余分块均匀迁移至轻载核。`,
+        title: `多核均衡度低（${c.loadBalancePct.toFixed(1)}%）`,
+        detail: `最慢核 Core #${c.criticalCoreId} ${c.maxCycles.toLocaleString()} cyc vs 均值 ${c.avgCycles.toLocaleString()} cyc。`,
+        suggestion: `调整 Block 切分，将 Core #${c.criticalCoreId} 冗余分块均摊至轻载核。`,
         targetCore: c.criticalCoreId
       });
     }
@@ -1161,11 +1162,11 @@
         severity: tailEffPct < 82 ? 'critical' : 'warn',
         metricName: '木桶核尾核效率',
         actualText: `${tailEffPct.toFixed(1)}%`,
-        thresholdText: `< ${T.tailEffMinPct}% 阈值`,
+        thresholdText: `低于 ${T.tailEffMinPct}% 阈值`,
         unit: `${tag} · 木桶拖尾`,
-        title: `木桶核效率低于 ${T.tailEffMinPct}% 阈值（拖尾损耗 ${c.tailLossPct.toFixed(1)}%）`,
-        detail: `${tag} 为全局最慢木桶核（${coreCyc.toLocaleString()} cyc，高于均值 +${deltaPct.toFixed(1)}%），拉长整体时延。`,
-        suggestion: '拆解尾波大 Tile（如 Split-K / 尾块均摊），消除单核长尾拖累。',
+        title: `木桶核拖尾损耗（${c.tailLossPct.toFixed(1)}%）`,
+        detail: `${tag} 高于阵列均值 +${deltaPct.toFixed(1)}%，直接拉长整体时延。`,
+        suggestion: '拆解尾波大 Tile（如 Split-K / 尾块均摊）。',
         targetCore: cid
       });
     }
