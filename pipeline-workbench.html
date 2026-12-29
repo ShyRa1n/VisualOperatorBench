@@ -85,47 +85,29 @@
     <button id="pipeClearRangeBtn" class="btn-mini" type="button">恢复全局统计</button>
   </div>
 
-  <!-- TOP: Single Unified AI Core 32-Core Horizontal Overview + Hardware Unit Alerts -->
-  <section class="card aicore-hero-card" aria-label="AI Core 运行总览与硬件单元告警">
-    <div class="card-head">
+  <!-- TOP: Compact Multi-Core 32-Tile Grid Overview (AIC + V0 + V1 per core) -->
+  <section class="card aicore-hero-card" aria-label="多核总览 · AI Core 运行情况">
+    <div class="card-head core-ov-head">
       <div class="hero-head-left">
-        <h2>AI Core 运行情况总览</h2>
-        <span class="pill info" id="selectedCoreBadge">当前核：Core #0</span>
-        <span class="pill muted">32 核标准横向分布 · 点击任意单核查看下方数据流与指令流水</span>
+        <h2>多核总览 · AI Core</h2>
+        <span class="pill good" id="coreActivePill">28 / 32 核 · 87.5%</span>
+        <span class="pill info" id="selectedCoreBadge">当前查看：core00</span>
+        <span class="core-ov-stats mono" id="ovCyclesSummary"></span>
+        <span class="core-ov-hint">点击任意核块查看该核数据流、指令流水与告警 (1 AIC + 2 AIV)</span>
       </div>
       <div class="hero-head-right">
         <button id="focusCriticalCoreBtn" class="btn-mini" type="button" title="一键切换到耗时最长的木桶核">定位最慢核</button>
-        <div class="seg" id="pipeVerSeg" title="切换总览统计与单版本聚焦目标">
+        <div class="seg" id="pipeVerSeg" title="切换核览展示模式">
           <button data-v="B" class="active">版本 B</button>
           <button data-v="A">版本 A</button>
+          <button data-v="diff">差异</button>
         </div>
+        <button id="toggleCoreGridBtn" class="btn-mini" type="button" aria-expanded="true">收起核览 ⌃</button>
       </div>
     </div>
 
-    <div class="aicore-hero-grid">
-      <!-- Left: AI Core Runtime Stats + Standard 32-Core Horizontal Distribution -->
-      <div class="aicore-left-col">
-        <div class="aicore-kpi-strip" id="ovCyclesSummary"></div>
-        <div class="aicore-chart-shell">
-          <div class="aicore-chart-head">
-            <span>32 AI Core 横向 Cycles 分布（红：最慢木桶核 · 橙：高于均值 · 蓝：正常 · 灰：空闲）</span>
-            <span class="mono" id="ovCoreChartHint">C0 — C31</span>
-          </div>
-          <div class="aicore-canvas-wrap">
-            <canvas id="ovCyclesCanvas"></canvas>
-          </div>
-          <div class="aicore-selector-row" id="coreSelectorStrip" role="group" aria-label="选择单个 AI Core"></div>
-        </div>
-      </div>
-
-      <!-- Right: Hardware Unit Alerts Panel -->
-      <aside class="aicore-alerts-col" aria-label="硬件单元告警">
-        <div class="alerts-head">
-          <strong>硬件单元告警</strong>
-          <span class="pill muted" id="hwAlertsBadge">0 项告警</span>
-        </div>
-        <div class="alerts-list" id="hwAlertsList"></div>
-      </aside>
+    <div class="core-tile-body" id="coreGridBody">
+      <div class="core-tile-grid" id="coreTileGrid" role="group" aria-label="32 AI Core 核块总览"></div>
     </div>
   </section>
 
@@ -252,6 +234,43 @@
         <button id="inspectInCoreBtn" class="arch-jump-btn" type="button">在核内流水页回放此指令 ↗</button>
       </div>
     </section>
+  </section>
+
+  <!-- BOTTOM: Per-Core Hardware Unit & Pipeline Alerts Section (below Dataflow & Timeline) -->
+  <section class="card bottom-alerts-card" id="coreAlertsSection" aria-label="单核硬件告警与流水告警">
+    <div class="card-head">
+      <div class="alerts-head-title">
+        <h2 id="hwAlertsTitle">CORE00 硬件与流水告警</h2>
+        <span class="pill warn" id="hwAlertCountBadge">硬件告警 0</span>
+        <span class="pill good" id="pipeAlertCountBadge">流水告警 0</span>
+        <span class="core-ov-hint">左侧按硬件单元分组（UB · MTE · SCALAR · CUBE · VECTOR），右侧为流水断连与调度告警 · 点击定位泳道或断连时刻</span>
+      </div>
+      <div class="hero-head-right">
+        <button id="copyAgentReportBtn" class="btn-mini" type="button" title="复制结构化阈值告警文本供 Agent 自动优化迭代">复制 Agent 文本</button>
+        <div class="seg" id="alertScopeSeg" title="切换单核按单元展示或 32 核逐核总览">
+          <button data-scope="single" class="active">当前核按单元</button>
+          <button data-scope="all">32 核逐核总览</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single-Core View: Horizontal Columns [UB | MTE | SCALAR | CUBE | VECTOR || 流水(断连)] -->
+    <div class="alert-columns-wrap" id="coreAlertColumns"></div>
+
+    <!-- All-32-Cores Overview Grid (toggled via #alertScopeSeg) -->
+    <div class="bottom-alerts-grid" id="allCoresAlertsGrid" hidden></div>
+
+    <!-- Structured Plain-Text Alert Report for Agent Optimization Iteration -->
+    <div class="agent-report-box" id="agentReportBox">
+      <div class="agent-report-head">
+        <div class="agent-report-title">
+          <span class="pill info">Agent 迭代告警文本</span>
+          <span>包含精确指标、低于阈值说明与 P0/P1 优化动作，可直接投喂给 Coding Agent 自动迭代算子</span>
+        </div>
+        <button id="copyAgentReportBtn2" class="btn-mini" type="button">复制文本</button>
+      </div>
+      <pre id="agentAlertText" class="agent-alert-pre"></pre>
+    </div>
   </section>
 </div>
 

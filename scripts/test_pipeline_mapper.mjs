@@ -157,7 +157,46 @@ const projIdle = PipelineIR.projectCoreVersion(ver, 30, 32);
 assert.equal(projIdle.isCoreIdle, true);
 assert.equal(projIdle.events.length, 0);
 const alerts = PipelineIR.diagnoseHardwareAlerts(analysis, ver);
-assert.ok(Array.isArray(alerts) && alerts.length >= 1, 'Must diagnose hardware alerts');
+assert.ok(Array.isArray(alerts) && alerts.length >= 1, 'Must diagnose hardware & pipeline alerts');
+assert.ok(alerts.every(a => a.category === 'hardware' || a.category === 'pipeline'), 'Every alert must be categorized as hardware or pipeline');
+assert.ok(alerts.every(a => String(a.thresholdText || '').includes('阈值')), 'Every alert must explicitly state threshold');
+
+// Dedicated test for UB (util + bank conflict + bankGroup conflict), MTE cacheline, SCALAR overload, and Pipeline breaks
+const diagIr = PipelineIR.normalizeIR({
+  id: 'diag_threshold_test',
+  operator: 'AlertDiagOp',
+  core_cycles: Array.from({ length: 32 }, (_, i) => i === 0 ? 25000 : 18000),
+  resources: { l1: 86, ub0: 32, ub1: 30, bankConflict: 4.2, bankGroupConflict: 5.1, l2Hit: 42, mteCachelineUtil: 52 },
+  events: [
+    { subcore: 'AIC', pipe: 'MTE2', opcode: 'LOAD_GM2L1', start_us: 0.0, dur_us: 2.0, bytes: 1536 },
+    { subcore: 'AIC', pipe: 'SCALAR', opcode: 'SCALAR_ADDR', start_us: 0.2, dur_us: 2.2 },
+    { subcore: 'AIC', pipe: 'CUBE', opcode: 'MMAD.BF16', start_us: 2.0, dur_us: 1.5 },
+    { subcore: 'AIC', pipe: 'CUBE', opcode: 'MMAD.BF16', start_us: 5.8, dur_us: 1.5 },
+    { subcore: 'AIV1', pipe: 'VECTOR', opcode: 'VADD', start_us: 7.5, dur_us: 1.0 }
+  ]
+});
+const diagVer = diagIr.versions.ir_v1;
+const diagGlobal = PipelineIR.analyzeVersion(diagVer, { coreCount: 32, selectedCore: 0 });
+const diagProj = PipelineIR.projectCoreVersion(diagVer, 0, 32);
+const diagCoreAn = PipelineIR.analyzeVersion(diagProj, { coreCount: 32, selectedCore: 0 });
+const diagAlerts = PipelineIR.diagnoseCoreHardwareAlerts(diagCoreAn, diagGlobal, diagProj, 0);
+const diagIds = new Set(diagAlerts.map(a => a.id));
+assert.ok(diagIds.has('hw.ub.util'), 'Must alert on low UB utilization');
+assert.ok(diagIds.has('hw.ub.bank_conflict'), 'Must alert on UB bank conflict');
+assert.ok(diagIds.has('hw.ub.bankgroup_conflict'), 'Must alert on UB bankGroup conflict');
+assert.ok(diagIds.has('hw.mte.cacheline'), 'Must alert on MTE cacheline under-utilization');
+assert.ok(diagIds.has('hw.scalar.overload'), 'Must alert on excessive Scalar unit usage');
+assert.ok(diagAlerts.some(a => a.category === 'pipeline' && a.id.startsWith('pipe.break.')), 'Must detect timeline pipeline breaks (断连)');
+const agentReport = PipelineIR.formatAgentAlertReport({
+  opName: 'AlertDiagOp', versionLabel: 'v1', coreId: 0,
+  coreAnalysis: diagCoreAn, globalAnalysis: diagGlobal, alerts: diagAlerts
+});
+assert.ok(agentReport.includes('[NPU_DIAGNOSTIC_REPORT]') && agentReport.includes('[HARDWARE_ALERTS]') && agentReport.includes('[PIPELINE_ALERTS]') && agentReport.includes('[AGENT_ITERATION_ACTIONS]'));
+
+const all32Alerts = PipelineIR.diagnoseAllCoresAlerts(ver, analysis, 32);
+assert.equal(all32Alerts.length, 32, 'Must produce per-core alert entries for all 32 AI Cores');
+assert.equal(all32Alerts[30].isIdle, true);
+assert.ok(all32Alerts[2].alerts.length > 0 && all32Alerts[2].alerts[0].coreId === 2, 'Each core alert must explicitly bind to its own core');
 
 // 8. Standalone HTML DOM ID & static asset integrity verification
 function verifyHtmlPage(htmlFile, jsFiles) {

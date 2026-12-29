@@ -130,10 +130,16 @@
 
     document.querySelectorAll('#pipeVerSeg button').forEach(b => {
       b.onclick = () => {
-        state.pipeActiveVer = b.dataset.v;
+        const v = b.dataset.v;
         document.querySelectorAll('#pipeVerSeg button').forEach(x => x.classList.toggle('active', x === b));
-        fitTightSpan(true);
-        pipelineView.renderStructure();
+        if (v === 'diff') {
+          pipelineView.setCoreViewMode('diff');
+        } else {
+          state.pipeActiveVer = v;
+          pipelineView.setCoreViewMode(v);
+          fitTightSpan(true);
+          pipelineView.renderStructure();
+        }
       };
     });
     document.querySelectorAll('#pipeCompareSeg button').forEach(b => {

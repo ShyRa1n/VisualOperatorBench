@@ -99,13 +99,17 @@
    */
   function create(host) {
     const simpleHitBoxes = { A: [], B: [] };
-    let coreBarHits = [];
     let dragState = null;
     let cachedAnA = null;
     let cachedAnB = null;
     let projVerA = null;
     let projVerB = null;
     let lastChipKey = '';
+    let alertScope = 'single'; // 'single' (per-unit columns + pipeline breaks) | 'all' (32-core grid)
+    let coreViewMode = 'B';    // 'B' | 'A' | 'diff'
+    let coreGridCollapsed = false;
+    let allCoreAlertsCache = [];
+    let lastAgentReportText = '';
 
     function fmtCycles(c) {
       if (c >= 1e6) return (c / 1e6).toFixed(2) + 'M';
@@ -182,164 +186,305 @@
 
       // Selected core tags across page
       const c = globalAn.cores;
+      const coreLabel = 'core' + String(state.selectedCore).padStart(2, '0');
       const selCyc = c.cycles[state.selectedCore] || 0;
-      const deltaVsAvg = c.avgCycles > 0 && selCyc > 0 ? ((selCyc - c.avgCycles) / c.avgCycles) * 100 : 0;
-      const selBadgeText = selCyc > 0 ? `Core #${state.selectedCore} · ${fmtCycles(selCyc)} cyc` : `Core #${state.selectedCore} · 空闲`;
+      const utilPct = (c.activeCount / 32) * 100;
+
+      const activePill = document.getElementById('coreActivePill');
+      if (activePill) {
+        activePill.className = utilPct >= 80 ? 'pill good' : (utilPct >= 50 ? 'pill warn' : 'pill info');
+        activePill.textContent = `${c.activeCount} / 32 核 · ${utilPct.toFixed(1)}%`;
+      }
       const b1 = document.getElementById('selectedCoreBadge');
       const b2 = document.getElementById('simpleCoreTag');
       const b3 = document.getElementById('pipeCoreTag');
-      if (b1) b1.textContent = '当前选中：' + selBadgeText;
-      if (b2) b2.textContent = `Core #${state.selectedCore}`;
-      if (b3) b3.textContent = `Core #${state.selectedCore}`;
+      if (b1) b1.textContent = `当前查看：${coreLabel}`;
+      if (b2) b2.textContent = coreLabel;
+      if (b3) b3.textContent = coreLabel;
 
-      // Runtime KPI Strip (AI Core overall + selected single core)
-      const utilPct = (c.activeCount / 32) * 100;
-      const selUs = selCyc / ((rawVer.freqGhz || 1.65) * 1000);
-      document.getElementById('ovCyclesSummary').innerHTML = `
-        <div class="akpi">
-          <small>活跃 AI Core</small>
-          <b class="mono ${utilPct >= 85 ? 'good' : (utilPct >= 50 ? 'warn' : 'danger')}">${c.activeCount} / 32</b>
-          <span class="sub">阵列利用率 ${utilPct.toFixed(1)}%</span>
-        </div>
-        <div class="akpi">
-          <small>Max Cycles (木桶)</small>
-          <b class="mono danger">${fmtCycles(c.maxCycles)}</b>
-          <span class="sub">最慢核 Core #${c.criticalCoreId >= 0 ? c.criticalCoreId : 0}</span>
-        </div>
-        <div class="akpi">
-          <small>Avg / Min Cycles</small>
-          <b class="mono">${fmtCycles(c.avgCycles)}</b>
-          <span class="sub">Min ${fmtCycles(c.minCycles)}</span>
-        </div>
-        <div class="akpi">
-          <small>多核负载均衡</small>
-          <b class="mono ${c.loadBalancePct >= 88 ? 'good' : 'warn'}">${c.loadBalancePct.toFixed(1)}%</b>
-          <span class="sub">拖尾损耗 ${c.tailLossPct.toFixed(1)}%</span>
-        </div>
-        <div class="akpi focus">
-          <small>当前单核 Core #${state.selectedCore}</small>
-          <b class="mono">${selCyc > 0 ? fmtCycles(selCyc) : '空闲 (0)'}</b>
-          <span class="sub">${selCyc > 0 ? `${selUs.toFixed(2)} μs (${deltaVsAvg >= 0 ? '+' : ''}${deltaVsAvg.toFixed(1)}% vs 均值)` : '未分配计算任务'}</span>
-        </div>
-        <div class="akpi">
-          <small>单核主导特征</small>
-          <b class="mono" style="font-size:13px">${selCyc > 0 ? escHtml(coreAn.bound.category) : 'Idle'}</b>
-          <span class="sub">${selCyc > 0 ? `掩盖率 ${coreAn.bound.overlapRatioPct.toFixed(0)}% · ${escHtml(coreAn.bound.bottleneckPipe)}` : '点击活跃核查看流水'}</span>
-        </div>
-      `;
-
-      // 32-Core Horizontal Distribution Chart + Clickable 32-Slot Selector
-      renderCoreCyclesChart(c, state.selectedCore, state.coreCount);
-      renderCoreSelectorStrip(c, state.selectedCore, state.coreCount);
-
-      // Hardware Unit Alerts
-      const alerts = PipelineIR.diagnoseHardwareAlerts(globalAn, rawVer);
-      const critCnt = alerts.filter(a => a.severity === 'critical').length;
-      const warnCnt = alerts.filter(a => a.severity === 'warn').length;
-      const alertBadge = document.getElementById('hwAlertsBadge');
-      if (alertBadge) {
-        if (critCnt > 0) { alertBadge.className = 'pill warn'; alertBadge.style.background = '#fce8e6'; alertBadge.style.color = '#c5221f'; alertBadge.textContent = `严重 ${critCnt} · 警告 ${warnCnt}`; }
-        else if (warnCnt > 0) { alertBadge.className = 'pill warn'; alertBadge.style.background = ''; alertBadge.style.color = ''; alertBadge.textContent = `${warnCnt} 项告警`; }
-        else { alertBadge.className = 'pill good'; alertBadge.style.background = ''; alertBadge.style.color = ''; alertBadge.textContent = '运行健康'; }
+      const sumEl = document.getElementById('ovCyclesSummary');
+      if (sumEl) {
+        sumEl.innerHTML = `
+          <span>Max <b>${fmtCycles(c.maxCycles)}</b></span>
+          <span>Avg <b>${fmtCycles(c.avgCycles)}</b></span>
+          <span>均衡 <b class="${c.loadBalancePct >= 88 ? 'good' : 'warn'}">${c.loadBalancePct.toFixed(1)}%</b></span>
+          <span>拖尾 <b class="${c.tailLossPct <= 10 ? 'good' : 'danger'}">${c.tailLossPct.toFixed(1)}%</b></span>
+        `;
       }
-      const alertsList = document.getElementById('hwAlertsList');
-      if (alertsList) {
-        alertsList.innerHTML = alerts.map((a, idx) => `
-          <button type="button" class="alert-item ${a.severity}" data-alert-idx="${idx}" title="点击定位关联核或硬件通道">
-            <div class="alert-top">
-              <span class="alert-unit">${escHtml(a.unit)}</span>
-              <span>${escHtml(a.title)}</span>
-            </div>
-            <div class="alert-detail">${escHtml(a.detail)}</div>
-          </button>
-        `).join('');
-        alertsList.querySelectorAll('[data-alert-idx]').forEach(btn => {
-          btn.onclick = () => {
-            const a = alerts[Number(btn.dataset.alertIdx)];
-            if (!a) return;
-            if (a.targetCore != null && a.targetCore >= 0) {
-              host.selectCore(a.targetCore);
-            } else if (a.targetLane != null) {
-              host.state.focusedLane = host.state.focusedLane === a.targetLane ? -1 : a.targetLane;
-              host.renderStructure();
-            }
-          };
-        });
+
+      // 32-Core Per-Core Alert & Metric Diagnostics (for B, A, and Diff mode!)
+      const rawVerA = host.getVerA();
+      const rawVerB = host.getVerB();
+      const globA = PipelineIR.analyzeVersion(rawVerA, { coreCount: 32, selectedCore: state.selectedCore });
+      const globB = PipelineIR.analyzeVersion(rawVerB, { coreCount: 32, selectedCore: state.selectedCore });
+      const coresA = PipelineIR.diagnoseAllCoresAlerts(rawVerA, globA, state.coreCount);
+      const coresB = PipelineIR.diagnoseAllCoresAlerts(rawVerB, globB, state.coreCount);
+      allCoreAlertsCache = coreViewMode === 'A' ? coresA : coresB;
+
+      renderCoreTileGrid(coresB, coresA, c.criticalCoreId, state.selectedCore);
+
+      // Bottom Per-Core Hardware Unit Columns + Pipeline Alerts + Agent Diagnostic Text
+      const activeProjVer = state.pipeActiveVer === 'A' ? pA : pB;
+      const selectedAlerts = PipelineIR.diagnoseCoreHardwareAlerts(
+        coreAn, globalAn, activeProjVer, state.selectedCore
+      );
+      const hwAlerts = selectedAlerts.filter(a => a.category === 'hardware');
+      const pipeAlerts = selectedAlerts.filter(a => a.category === 'pipeline');
+
+      const titleEl = document.getElementById('hwAlertsTitle');
+      const hwBadge = document.getElementById('hwAlertCountBadge');
+      const pipeBadge = document.getElementById('pipeAlertCountBadge');
+      const colsEl = document.getElementById('coreAlertColumns');
+      const allGridEl = document.getElementById('allCoresAlertsGrid');
+      const agentPre = document.getElementById('agentAlertText');
+
+      // Generate structured Agent iteration diagnostic text
+      const ds = host.getDS();
+      lastAgentReportText = PipelineIR.formatAgentAlertReport({
+        opName: ds.operator || ds.title || state.opId,
+        versionLabel: `${state.pipeActiveVer} (${activeProjVer.shortLabel || activeProjVer.label})`,
+        coreId: state.selectedCore,
+        coreAnalysis: coreAn,
+        globalAnalysis: globalAn,
+        alerts: selectedAlerts
+      });
+      if (agentPre) agentPre.textContent = lastAgentReportText;
+
+      const hwCrit = hwAlerts.filter(a => a.severity === 'critical').length;
+      const pipeCrit = pipeAlerts.filter(a => a.severity === 'critical').length;
+      if (hwBadge) {
+        hwBadge.className = hwAlerts.length ? 'pill warn' : 'pill good';
+        hwBadge.style.background = hwCrit > 0 ? '#fce8e6' : '';
+        hwBadge.style.color = hwCrit > 0 ? '#c5221f' : '';
+        hwBadge.textContent = hwAlerts.length ? `硬件告警 ${hwAlerts.length}` : '硬件单元正常';
       }
-    }
+      if (pipeBadge) {
+        pipeBadge.className = pipeAlerts.length ? 'pill good' : 'pill good';
+        pipeBadge.style.background = pipeCrit > 0 ? '#fef7e0' : '#e6f4ea';
+        pipeBadge.style.color = pipeCrit > 0 ? '#8a4b00' : '#137333';
+        pipeBadge.textContent = pipeAlerts.length ? `流水告警 ${pipeAlerts.length}` : '流水连续健康';
+      }
 
-    function renderCoreCyclesChart(coreData, selectedCore, maxAvailCores) {
-      const canvas = document.getElementById('ovCyclesCanvas');
-      if (!canvas) return;
-      const { ctx, w, h } = setupCanvas(canvas);
-      ctx.clearRect(0, 0, w, h);
+      const UNIT_META = {
+        UB:     { title: 'UB 单元', sub: '利用率 / Bank / BG' },
+        MTE:    { title: 'MTE 单元', sub: 'Cacheline / L2' },
+        SCALAR: { title: 'SCALAR 单元', sub: '标量运算 / 发射' },
+        CUBE:   { title: 'CUBE 单元', sub: 'AIC / L1 水位' },
+        VECTOR: { title: 'VECTOR 单元', sub: 'AIV1 / AIV2' }
+      };
 
-      const n = 32;
-      const cycles = Array.from({ length: n }, (_, i) => (i < maxAvailCores ? (coreData.cycles[i] || 0) : 0));
-      const maxVal = Math.max(1, coreData.maxCycles);
-      const padL = 6, padR = 6, padT = 10, padB = 6;
-      const plotW = w - padL - padR;
-      const plotH = h - padT - padB;
-      const gap = 3;
-      const barW = Math.max(4, (plotW - gap * (n - 1)) / n);
-
-      coreBarHits = [];
-
-      // Subtle horizontal grid + Avg dashed line
-      const avgY = padT + plotH * (1 - coreData.avgCycles / maxVal);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(26,115,232,0.5)';
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(padL, avgY); ctx.lineTo(w - padR, avgY); ctx.stroke();
-      ctx.fillStyle = '#1a73e8';
-      ctx.font = '600 9.5px "Roboto Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText('Avg ' + fmtCycles(coreData.avgCycles), w - padR - 2, Math.max(padT + 9, avgY - 3));
-      ctx.restore();
-
-      for (let i = 0; i < n; i++) {
-        const val = cycles[i];
-        const x = padL + i * (barW + gap);
-        const bh = val > 0 ? Math.max(4, (val / maxVal) * plotH) : 3;
-        const y = padT + plotH - bh;
-        const isCritical = i === coreData.criticalCoreId && val > 0;
-        const isSel = i === selectedCore;
-        const isSlow = val > coreData.avgCycles * 1.05;
-
-        ctx.fillStyle = val <= 0 ? '#e0e3e7'
-          : isSel ? '#1a73e8'
-          : isCritical ? '#d93025'
-          : isSlow ? '#f9ab00'
-          : '#669df6';
-        drawRoundRect(ctx, x, y, barW, bh, 3);
-        ctx.fill();
-
-        if (isSel) {
-          ctx.strokeStyle = '#174ea6';
-          ctx.lineWidth = 2;
-          drawRoundRect(ctx, x - 1, Math.max(padT - 2, y - 1), barW + 2, bh + 2, 4);
-          ctx.stroke();
+      const triggerAlertAction = (a) => {
+        if (!a) return;
+        if (a.jumpTimeUs != null && Number.isFinite(a.jumpTimeUs)) {
+          host.state.playhead = Math.max(0, Math.min(host.state.totalSpan, a.jumpTimeUs));
         }
-        coreBarHits.push({ idx: i, x, y: 0, w: barW + gap, h, val });
+        if (a.targetLane != null) {
+          host.state.focusedLane = host.state.focusedLane === a.targetLane ? -1 : a.targetLane;
+          host.renderStructure();
+          host.toast(`已定位 ${a.unit}`);
+        } else if (a.targetCore != null && a.targetCore !== host.state.selectedCore) {
+          host.selectCore(a.targetCore);
+        } else {
+          host.renderFrame();
+        }
+      };
+
+      if (alertScope === 'single') {
+        if (titleEl) titleEl.textContent = `${coreLabel.toUpperCase()} 硬件告警 & 流水告警`;
+        if (colsEl) colsEl.hidden = false;
+        if (allGridEl) allGridEl.hidden = true;
+
+        if (colsEl) {
+          const clickLookup = [];
+          const hwColsHtml = PipelineIR.HW_UNIT_ORDER.map(unitKey => {
+            const meta = UNIT_META[unitKey] || { title: unitKey, sub: '' };
+            const items = hwAlerts.filter(a => a.hwUnit === unitKey);
+            const stCls = items.some(x => x.severity === 'critical') ? 'has-crit' : (items.length ? 'has-warn' : 'is-ok');
+            const bodyHtml = items.length ? items.map((a, idx) => {
+              const cidIdx = clickLookup.push(a) - 1;
+              return `
+                <button type="button" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击聚焦关联硬件泳道">
+                  <div class="alert-top">
+                    <span class="alert-idx">告警${idx + 1}</span>
+                    <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
+                  </div>
+                  <div class="alert-title">${escHtml(a.title)}</div>
+                  <div class="alert-detail">${escHtml(a.detail)}</div>
+                  <div class="alert-suggest">建议：${escHtml(a.suggestion)}</div>
+                </button>
+              `;
+            }).join('') : `
+              <div class="alert-col-empty">
+                <b>✓ 达标</b>
+                <span>${escHtml(meta.sub)} 均满足阈值</span>
+              </div>
+            `;
+            return `
+              <div class="alert-unit-col hw ${stCls}">
+                <div class="alert-col-head hw ${stCls}">
+                  <div>
+                    <div>${escHtml(meta.title)}</div>
+                    <div class="col-sub">${escHtml(meta.sub)}</div>
+                  </div>
+                  <span class="alert-col-cnt">${items.length}</span>
+                </div>
+                <div class="alert-col-body">${bodyHtml}</div>
+              </div>
+            `;
+          }).join('');
+
+          const pipeStCls = pipeCrit > 0 ? 'has-crit' : (pipeAlerts.length ? 'has-warn' : 'is-ok');
+          const pipeBodyHtml = pipeAlerts.length ? pipeAlerts.map((a, idx) => {
+            const cidIdx = clickLookup.push(a) - 1;
+            const prefix = a.id && a.id.startsWith('pipe.break.') ? `断连${idx + 1}` : `流水${idx + 1}`;
+            return `
+              <button type="button" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
+                <div class="alert-top">
+                  <span class="alert-idx">${prefix}</span>
+                  <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
+                </div>
+                <div class="alert-title">${escHtml(a.title)}</div>
+                <div class="alert-detail">${escHtml(a.detail)}</div>
+                <div class="alert-suggest">建议：${escHtml(a.suggestion)}</div>
+              </button>
+            `;
+          }).join('') : `
+            <div class="alert-col-empty">
+              <b>✓ 流水连续</b>
+              <span>无明显断连，掩盖与并发达标</span>
+            </div>
+          `;
+
+          const pipeColHtml = `
+            <div class="alert-unit-col pipe ${pipeStCls}">
+              <div class="alert-col-head pipe ${pipeStCls}">
+                <div>
+                  <div>流水告警</div>
+                  <div class="col-sub">断连 / 掩盖 / 并发 / 均衡</div>
+                </div>
+                <span class="alert-col-cnt">${pipeAlerts.length}</span>
+              </div>
+              <div class="alert-col-body">${pipeBodyHtml}</div>
+            </div>
+          `;
+
+          colsEl.innerHTML = hwColsHtml + pipeColHtml;
+          colsEl.querySelectorAll('[data-col-alert]').forEach(btn => {
+            btn.onclick = () => triggerAlertAction(clickLookup[Number(btn.dataset.colAlert)]);
+          });
+        }
+      } else {
+        const alertCores = allCoreAlertsCache.filter(x => x.severity === 'critical' || x.severity === 'warn');
+        const idleCores = allCoreAlertsCache.filter(x => x.isIdle);
+        if (titleEl) titleEl.textContent = `32 核逐核告警总览（${alertCores.length} 活跃核触发阈值 · ${idleCores.length} 核空闲）`;
+        if (colsEl) colsEl.hidden = true;
+        if (allGridEl) {
+          allGridEl.hidden = false;
+          const ordered = [
+            ...allCoreAlertsCache.filter(x => x.severity === 'critical'),
+            ...allCoreAlertsCache.filter(x => x.severity === 'warn'),
+            ...allCoreAlertsCache.filter(x => x.severity === 'ok'),
+            ...allCoreAlertsCache.filter(x => x.isIdle)
+          ];
+          allGridEl.innerHTML = ordered.map(entry => {
+            const top = entry.alerts[0];
+            const sev = top ? top.severity : 'info';
+            const titleTxt = top ? top.title : '所有硬件与流水指标达标';
+            const detailTxt = top ? `${top.thresholdText} · ${top.detail}` : `${entry.cycles.toLocaleString()} cycles · 运行健康`;
+            return `
+              <button type="button" class="alert-item ${sev}" data-jump-core="${entry.coreId}" title="点击切换到 Core #${entry.coreId} 查看完整按单元告警">
+                <div class="alert-top">
+                  <span class="alert-unit">C${String(entry.coreId).padStart(2, '0')}</span>
+                  <span class="alert-thresh">硬件 ${entry.hwCount} · 流水 ${entry.pipeCount}</span>
+                </div>
+                <div class="alert-title">${escHtml(titleTxt)}</div>
+                <div class="alert-detail">${escHtml(detailTxt)}</div>
+              </button>
+            `;
+          }).join('');
+          allGridEl.querySelectorAll('[data-jump-core]').forEach(btn => {
+            btn.onclick = () => {
+              const cid = Number(btn.dataset.jumpCore);
+              alertScope = 'single';
+              document.querySelectorAll('#alertScopeSeg button').forEach(b => b.classList.toggle('active', b.dataset.scope === 'single'));
+              host.selectCore(cid);
+            };
+          });
+        }
       }
     }
 
-    function renderCoreSelectorStrip(coreData, selectedCore, maxAvailCores) {
-      const strip = document.getElementById('coreSelectorStrip');
-      if (!strip) return;
-      strip.innerHTML = Array.from({ length: 32 }, (_, i) => {
-        const val = i < maxAvailCores ? (coreData.cycles[i] || 0) : 0;
+    function renderCoreTileGrid(coresB, coresA, criticalCoreId, selectedCore) {
+      const grid = document.getElementById('coreTileGrid');
+      if (!grid) return;
+      const isDiff = coreViewMode === 'diff';
+      const activeList = coreViewMode === 'A' ? coresA : coresB;
+
+      grid.innerHTML = Array.from({ length: 32 }, (_, i) => {
+        const cur = activeList[i];
+        const a = coresA[i];
+        const b = coresB[i];
+        const code = 'C' + String(i).padStart(2, '0');
+        const isSel = i === selectedCore;
+        const isCrit = !cur.isIdle && i === criticalCoreId;
+
+        let aicTxt, v0Txt, v1Txt, aicBar, v0Bar, v1Bar, aicCls = '', v0Cls = '', v1Cls = '';
+        if (isDiff) {
+          const dAic = b.aicPct - a.aicPct;
+          const dV0 = b.v0Pct - a.v0Pct;
+          const dV1 = b.v1Pct - a.v1Pct;
+          const fD = (v) => (v >= 0 ? '+' : '') + v.toFixed(1);
+          aicTxt = (a.isIdle && b.isIdle) ? '—' : fD(dAic);
+          v0Txt = (a.isIdle && b.isIdle) ? '—' : fD(dV0);
+          v1Txt = (a.isIdle && b.isIdle) ? '—' : fD(dV1);
+          aicCls = dAic >= 0 ? 'pos' : 'neg';
+          v0Cls = dV0 >= 0 ? 'pos' : 'neg';
+          v1Cls = dV1 >= 0 ? 'pos' : 'neg';
+          aicBar = Math.min(100, Math.abs(dAic) * 2.5);
+          v0Bar = Math.min(100, Math.abs(dV0) * 2.5);
+          v1Bar = Math.min(100, Math.abs(dV1) * 2.5);
+        } else {
+          aicTxt = cur.isIdle ? '空闲' : cur.aicPct.toFixed(1);
+          v0Txt = cur.isIdle ? '—' : cur.v0Pct.toFixed(1);
+          v1Txt = cur.isIdle ? '—' : cur.v1Pct.toFixed(1);
+          aicBar = cur.isIdle ? 0 : Math.min(100, cur.aicPct);
+          v0Bar = cur.isIdle ? 0 : Math.min(100, cur.v0Pct);
+          v1Bar = cur.isIdle ? 0 : Math.min(100, cur.v1Pct);
+        }
+
         const cls = [
-          'core-pill-btn',
-          val <= 0 ? 'idle' : (i === coreData.criticalCoreId ? 'critical' : 'active-core'),
-          i === selectedCore ? 'selected' : ''
+          'core-tile',
+          cur.isIdle ? 'idle-tile' : (isCrit ? 'critical-tile' : 'active-tile'),
+          isSel ? 'selected' : ''
         ].filter(Boolean).join(' ');
-        const tip = val > 0 ? `Core #${i}: ${val.toLocaleString()} cycles (点击切换)` : `Core #${i}: 空闲`;
-        return `<button type="button" class="${cls}" data-core="${i}" title="${tip}">C${i}</button>`;
+        const firstAlert = cur.alerts[0] ? cur.alerts[0].title : '';
+        const tip = `${code} · ${cur.cycles.toLocaleString()} cycles · AIC ${cur.aicPct.toFixed(1)}% / V0 ${cur.v0Pct.toFixed(1)}% / V1 ${cur.v1Pct.toFixed(1)}%${firstAlert ? ' · ' + firstAlert : ''}`;
+
+        return `
+          <button type="button" class="${cls}" data-core="${i}" title="${escHtml(tip)}">
+            <div class="ct-left">
+              <div class="ct-top">
+                <span class="ct-id">${code}<i class="ct-dot ${cur.severity}"></i></span>
+                <span class="ct-aic-lbl">AIC</span>
+              </div>
+              <div class="ct-aic-val ${aicCls}">${aicTxt}</div>
+              <div class="ct-bar aic"><i style="width:${aicBar.toFixed(1)}%"></i></div>
+            </div>
+            <div class="ct-right">
+              <div class="ct-vrow">
+                <div class="ct-vtop"><span class="ct-vlbl v0">V0</span><span class="ct-vval ${v0Cls}">${v0Txt}</span></div>
+                <div class="ct-bar v0"><i style="width:${v0Bar.toFixed(1)}%"></i></div>
+              </div>
+              <div class="ct-vrow">
+                <div class="ct-vtop"><span class="ct-vlbl v1">V1</span><span class="ct-vval ${v1Cls}">${v1Txt}</span></div>
+                <div class="ct-bar v1"><i style="width:${v1Bar.toFixed(1)}%"></i></div>
+              </div>
+            </div>
+          </button>
+        `;
       }).join('');
 
-      strip.querySelectorAll('[data-core]').forEach(btn => {
+      grid.querySelectorAll('[data-core]').forEach(btn => {
         btn.onclick = () => host.selectCore(Number(btn.dataset.core));
       });
     }
@@ -1034,34 +1179,60 @@
       canvas.addEventListener('mouseleave', () => host.hideTooltip());
     }
 
+    function setCoreViewMode(mode) {
+      coreViewMode = mode;
+      renderOverview();
+    }
+
     function bindAll() {
       bindTrack('A');
       bindTrack('B');
       bindSimpleCanvas('A');
       bindSimpleCanvas('B');
 
-      const coreCanvas = document.getElementById('ovCyclesCanvas');
-      if (coreCanvas) {
-        coreCanvas.addEventListener('click', (e) => {
-          const rect = coreCanvas.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const hit = coreBarHits.find(b => x >= b.x && x <= b.x + b.w);
-          if (hit) host.selectCore(hit.idx);
-        });
-        coreCanvas.addEventListener('mousemove', (e) => {
-          const rect = coreCanvas.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const hit = coreBarHits.find(b => x >= b.x && x <= b.x + b.w);
-          if (hit) {
-            host.showTooltip(e.clientX, e.clientY, `
-              <strong>AI Core #${hit.idx}</strong>
-              <div class="tt-row"><span>执行周期</span><b>${hit.val > 0 ? hit.val.toLocaleString() + ' cycles' : '空闲 (0)'}</b></div>
-              <div class="tt-hint">点击切换到 Core #${hit.idx} 的核内数据流与指令流水</div>
-            `);
-          } else host.hideTooltip();
-        });
-        coreCanvas.addEventListener('mouseleave', () => host.hideTooltip());
+      const toggleBtn = document.getElementById('toggleCoreGridBtn');
+      const gridBody = document.getElementById('coreGridBody');
+      if (toggleBtn && gridBody) {
+        toggleBtn.onclick = () => {
+          coreGridCollapsed = !coreGridCollapsed;
+          gridBody.hidden = coreGridCollapsed;
+          toggleBtn.setAttribute('aria-expanded', String(!coreGridCollapsed));
+          toggleBtn.textContent = coreGridCollapsed ? '展开核览 ⌄' : '收起核览 ⌃';
+        };
       }
+
+      document.querySelectorAll('#alertScopeSeg button').forEach(b => {
+        b.onclick = () => {
+          alertScope = b.dataset.scope;
+          document.querySelectorAll('#alertScopeSeg button').forEach(x => x.classList.toggle('active', x === b));
+          renderOverview();
+        };
+      });
+
+      const copyAgentText = () => {
+        const txt = lastAgentReportText || '';
+        if (!txt) return;
+        const done = () => host.toast('已复制 Agent 迭代告警文本');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); } catch (_) {}
+            ta.remove(); done();
+          });
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          ta.remove(); done();
+        }
+      };
+      const cp1 = document.getElementById('copyAgentReportBtn');
+      const cp2 = document.getElementById('copyAgentReportBtn2');
+      if (cp1) cp1.onclick = copyAgentText;
+      if (cp2) cp2.onclick = copyAgentText;
 
       const mmWrap = document.getElementById('pipeMinimapWrap');
       if (mmWrap) {
@@ -1078,7 +1249,7 @@
     }
 
     bindAll();
-    return { computeTightSpan, renderStructure, renderFrame, render: renderStructure };
+    return { computeTightSpan, setCoreViewMode, renderStructure, renderFrame, render: renderStructure };
   }
 
   return { create };
