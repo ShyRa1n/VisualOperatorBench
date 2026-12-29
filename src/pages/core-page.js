@@ -123,7 +123,13 @@
       };
     });
 
-    const togglePlay = () => { state.playing = !state.playing; updatePlayButtons(); };
+    const togglePlay = () => {
+      if (!state.playing && state.playhead >= getActiveVerSpan() - 1e-4) {
+        state.playhead = 0;
+      }
+      state.playing = !state.playing;
+      updatePlayButtons();
+    };
     document.getElementById('corePlayBtn').onclick = togglePlay;
     document.getElementById('coreHomeBtn').onclick = () => { state.playhead = 0; coreView.renderFrame(); };
     document.getElementById('corePrevBtn').onclick = () => stepEvent(-1);
@@ -179,7 +185,11 @@
       // and loops cleanly at the active version's actual last event (no empty trailing air).
       const baseDurationSec = Math.max(36, Math.min(240, evCount * 0.65));
       state.playhead += dt * (span / baseDurationSec) * speedNorm;
-      if (state.playhead > span) state.playhead = 0;
+      if (state.playhead >= span) {
+        state.playhead = span;
+        state.playing = false;
+        updatePlayButtons();
+      }
     }
     coreView.renderFrame();
     requestAnimationFrame(tick);
