@@ -878,7 +878,7 @@
       const heatArr = laneHeat[trackKey] || laneHeat.B;
       for (let i = 0; i < LANES.length; i++) {
         if (activeLaneSet.has(i)) heatArr[i] = 1.0;
-        else heatArr[i] = state.playing ? Math.max(0, heatArr[i] - 0.045) : 0;
+        else heatArr[i] = state.playing ? Math.max(0, heatArr[i] - 0.032) : 0;
       }
 
       const sc = Math.min((w - 8) / ARCH.width, (h - 8) / ARCH.height);

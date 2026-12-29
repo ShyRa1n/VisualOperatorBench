@@ -141,15 +141,15 @@
     window.addEventListener('resize', () => coreView.renderFrame());
   }
 
-  // Zero-jitter 60fps Canvas-only animation loop
+  // Zero-jitter 60fps Canvas-only animation loop (calm default pace)
   let lastTs = performance.now();
   function tick(now) {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
-    state.animPhase += dt * 1.4;
+    state.animPhase += dt * 0.8;
     if (state.playing) {
       const span = Math.max(1, state.totalSpan);
-      state.playhead += dt * (span / 14) * state.speed;
+      state.playhead += dt * (span / 30) * state.speed;
       if (state.playhead > state.totalSpan) state.playhead = 0;
     }
     coreView.renderFrame();
