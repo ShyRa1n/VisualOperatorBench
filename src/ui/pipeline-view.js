@@ -105,6 +105,8 @@
     let projVerA = null;
     let projVerB = null;
     let lastChipKey = '';
+    let lastWindowKey = '';
+    let lastPlayheadTxt = '';
     let alertScope = 'single'; // 'single' (per-unit columns + pipeline breaks) | 'all' (32-core grid)
     let coreViewMode = 'B';    // 'B' | 'A' | 'diff'
     let coreGridCollapsed = false;
@@ -296,11 +298,15 @@
 
         if (colsEl) {
           const clickLookup = [];
-          const hwColsHtml = PipelineIR.HW_UNIT_ORDER.map(unitKey => {
+          const triggeredCols = [];
+
+          // Only render hardware unit columns that actually triggered alerts (hide compliant units!)
+          for (const unitKey of PipelineIR.HW_UNIT_ORDER) {
             const meta = UNIT_META[unitKey] || { title: unitKey, sub: '' };
             const items = hwAlerts.filter(a => a.hwUnit === unitKey);
-            const stCls = items.some(x => x.severity === 'critical') ? 'has-crit' : (items.length ? 'has-warn' : 'is-ok');
-            const bodyHtml = items.length ? items.map((a, idx) => {
+            if (!items.length) continue;
+            const stCls = items.some(x => x.severity === 'critical') ? 'has-crit' : 'has-warn';
+            const bodyHtml = items.map((a, idx) => {
               const cidIdx = clickLookup.push(a) - 1;
               return `
                 <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击聚焦关联硬件泳道">
@@ -313,13 +319,8 @@
                   <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
                 </div>
               `;
-            }).join('') : `
-              <div class="alert-col-empty">
-                <b>✓ 达标</b>
-                <span>${escHtml(meta.sub)} 均满足阈值</span>
-              </div>
-            `;
-            return `
+            }).join('');
+            triggeredCols.push(`
               <div class="alert-unit-col hw ${stCls}">
                 <div class="alert-col-head hw ${stCls}">
                   <div>
@@ -330,53 +331,57 @@
                 </div>
                 <div class="alert-col-body">${bodyHtml}</div>
               </div>
-            `;
-          }).join('');
+            `);
+          }
 
-          const pipeStCls = pipeCrit > 0 ? 'has-crit' : (pipeAlerts.length ? 'has-warn' : 'is-ok');
-          let breakIdx = 0;
-          let pipeIdx = 0;
-          const pipeBodyHtml = pipeAlerts.length ? pipeAlerts.map((a) => {
-            const cidIdx = clickLookup.push(a) - 1;
-            const isBreak = a.id && a.id.startsWith('pipe.break.');
-            const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
-            return `
-              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
-                <div class="alert-top">
-                  <span class="alert-idx">${prefix}</span>
-                  <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
+          // Only render Pipeline column if there are pipeline alerts / breaks
+          if (pipeAlerts.length) {
+            const pipeStCls = pipeCrit > 0 ? 'has-crit' : 'has-warn';
+            let breakIdx = 0;
+            let pipeIdx = 0;
+            const pipeBodyHtml = pipeAlerts.map((a) => {
+              const cidIdx = clickLookup.push(a) - 1;
+              const isBreak = a.id && a.id.startsWith('pipe.break.');
+              const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
+              return `
+                <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" title="点击跳转至流水断连时刻或木桶核">
+                  <div class="alert-top">
+                    <span class="alert-idx">${prefix}</span>
+                    <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
+                  </div>
+                  <div class="alert-title">${escHtml(a.title)}</div>
+                  <div class="alert-detail">${escHtml(a.detail)}</div>
+                  <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
                 </div>
-                <div class="alert-title">${escHtml(a.title)}</div>
-                <div class="alert-detail">${escHtml(a.detail)}</div>
-                <div class="alert-suggest">↳ ${escHtml(a.suggestion)}</div>
-              </div>
-            `;
-          }).join('') : `
-            <div class="alert-col-empty">
-              <b>✓ 流水连续</b>
-              <span>无明显断连，掩盖与并发达标</span>
-            </div>
-          `;
+              `;
+            }).join('');
 
-          const pipeColHtml = `
-            <div class="alert-unit-col pipe ${pipeStCls}">
-              <div class="alert-col-head pipe ${pipeStCls}">
-                <div>
-                  <div>流水告警</div>
-                  <div class="col-sub">断连 / 掩盖 / 并发 / 均衡</div>
+            triggeredCols.push(`
+              <div class="alert-unit-col pipe ${pipeStCls}">
+                <div class="alert-col-head pipe ${pipeStCls}">
+                  <div>
+                    <div>流水告警</div>
+                    <div class="col-sub">断连 / 掩盖 / 并发 / 均衡</div>
+                  </div>
+                  <span class="alert-col-cnt">${pipeAlerts.length}</span>
                 </div>
-                <span class="alert-col-cnt">${pipeAlerts.length}</span>
+                <div class="alert-col-body">${pipeBodyHtml}</div>
               </div>
-              <div class="alert-col-body">${pipeBodyHtml}</div>
-            </div>
-          `;
+            `);
+          }
 
-          colsEl.innerHTML = hwColsHtml + pipeColHtml;
-          colsEl.querySelectorAll('[data-col-alert]').forEach(el => {
-            const act = () => triggerAlertAction(clickLookup[Number(el.dataset.colAlert)]);
-            el.onclick = act;
-            el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
-          });
+          if (!triggeredCols.length) {
+            colsEl.classList.add('all-healthy');
+            colsEl.innerHTML = `<div class="alerts-all-ok">✓ ${escHtml(coreLabel.toUpperCase())} 所有硬件单元与流水指标均已达标，无告警项</div>`;
+          } else {
+            colsEl.classList.remove('all-healthy');
+            colsEl.innerHTML = triggeredCols.join('');
+            colsEl.querySelectorAll('[data-col-alert]').forEach(el => {
+              const act = () => triggerAlertAction(clickLookup[Number(el.dataset.colAlert)]);
+              el.onclick = act;
+              el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
+            });
+          }
         }
       } else {
         const alertCores = allCoreAlertsCache.filter(x => x.severity === 'critical' || x.severity === 'warn');
@@ -385,38 +390,42 @@
         if (colsEl) colsEl.hidden = true;
         if (allGridEl) {
           allGridEl.hidden = false;
+          // Only list cores that actually have alerts or are idle (omit compliant healthy cores)
           const ordered = [
             ...allCoreAlertsCache.filter(x => x.severity === 'critical'),
             ...allCoreAlertsCache.filter(x => x.severity === 'warn'),
-            ...allCoreAlertsCache.filter(x => x.severity === 'ok'),
             ...allCoreAlertsCache.filter(x => x.isIdle)
           ];
-          allGridEl.innerHTML = ordered.map(entry => {
-            const top = entry.alerts[0];
-            const sev = top ? top.severity : 'info';
-            const titleTxt = top ? top.title : '所有硬件与流水指标达标';
-            const detailTxt = top ? `${top.thresholdText} · ${top.detail}` : `${entry.cycles.toLocaleString()} cycles · 运行健康`;
-            return `
-              <div role="button" tabindex="0" class="alert-item ${sev}" data-jump-core="${entry.coreId}" title="点击切换到 Core #${entry.coreId} 查看完整按单元告警">
-                <div class="alert-top">
-                  <span class="alert-unit">C${String(entry.coreId).padStart(2, '0')}</span>
-                  <span class="alert-thresh">硬件 ${entry.hwCount} · 流水 ${entry.pipeCount}</span>
+          if (!ordered.length) {
+            allGridEl.innerHTML = `<div class="alerts-all-ok">✓ 全部 32 个 AI Core 硬件与流水指标均已达标，无告警项</div>`;
+          } else {
+            allGridEl.innerHTML = ordered.map(entry => {
+              const top = entry.alerts[0];
+              const sev = top ? top.severity : 'warn';
+              const titleTxt = top ? top.title : '触发阈值告警';
+              const detailTxt = top ? `${top.thresholdText} · ${top.detail}` : '';
+              return `
+                <div role="button" tabindex="0" class="alert-item ${sev}" data-jump-core="${entry.coreId}" title="点击切换到 Core #${entry.coreId} 查看完整按单元告警">
+                  <div class="alert-top">
+                    <span class="alert-unit">C${String(entry.coreId).padStart(2, '0')}</span>
+                    <span class="alert-thresh">硬件 ${entry.hwCount} · 流水 ${entry.pipeCount}</span>
+                  </div>
+                  <div class="alert-title">${escHtml(titleTxt)}</div>
+                  <div class="alert-detail">${escHtml(detailTxt)}</div>
                 </div>
-                <div class="alert-title">${escHtml(titleTxt)}</div>
-                <div class="alert-detail">${escHtml(detailTxt)}</div>
-              </div>
-            `;
-          }).join('');
-          allGridEl.querySelectorAll('[data-jump-core]').forEach(el => {
-            const act = () => {
-              const cid = Number(el.dataset.jumpCore);
-              alertScope = 'single';
-              document.querySelectorAll('#alertScopeSeg button').forEach(b => b.classList.toggle('active', b.dataset.scope === 'single'));
-              host.selectCore(cid);
-            };
-            el.onclick = act;
-            el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
-          });
+              `;
+            }).join('');
+            allGridEl.querySelectorAll('[data-jump-core]').forEach(el => {
+              const act = () => {
+                const cid = Number(el.dataset.jumpCore);
+                alertScope = 'single';
+                document.querySelectorAll('#alertScopeSeg button').forEach(b => b.classList.toggle('active', b.dataset.scope === 'single'));
+                host.selectCore(cid);
+              };
+              el.onclick = act;
+              el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
+            });
+          }
         }
       }
     }
@@ -1004,12 +1013,21 @@
       renderRuler();
       renderMinimap();
 
-      const ph = document.getElementById('pipePlayheadReadout');
-      if (ph) ph.textContent = `t = ${fmtTime(state.playhead)}`;
-      const winBadge = document.getElementById('pipeWindowBadge');
-      if (winBadge) winBadge.textContent = `${fmtTime(state.viewStart)} — ${fmtTime(state.viewEnd)}`;
-      const zr = document.getElementById('pipeZoomReadout');
-      if (zr) zr.textContent = (state.totalSpan / Math.max(0.01, state.viewEnd - state.viewStart)).toFixed(1) + '×';
+      const phTxt = `t = ${fmtTime(state.playhead)}`;
+      if (phTxt !== lastPlayheadTxt) {
+        lastPlayheadTxt = phTxt;
+        const ph = document.getElementById('pipePlayheadReadout');
+        if (ph) ph.textContent = phTxt;
+      }
+
+      const winKey = `${state.viewStart.toFixed(4)}|${state.viewEnd.toFixed(4)}|${state.totalSpan.toFixed(4)}|${state.timeUnit}`;
+      if (winKey !== lastWindowKey) {
+        lastWindowKey = winKey;
+        const winBadge = document.getElementById('pipeWindowBadge');
+        if (winBadge) winBadge.textContent = `${fmtTime(state.viewStart)} — ${fmtTime(state.viewEnd)}`;
+        const zr = document.getElementById('pipeZoomReadout');
+        if (zr) zr.textContent = (state.totalSpan / Math.max(0.01, state.viewEnd - state.viewStart)).toFixed(1) + '×';
+      }
 
       const activeChips = document.getElementById('pipeSimpleChips');
       if (activeChips && mainSnap) {
