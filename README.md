@@ -205,3 +205,7 @@ python3 scripts/build_matmul_rsi_mapping.py \
   --operator-csv /path/to/operator-rsi/dist/mat_mul_v3/performance/10.01.tail_stream.l2.csv \
   --output data/matmul-rsi.json
 ```
+
+## MatMulV3 source and instruction profiling
+
+The workbench integration source and the `msprof` collection commands are documented in [docs/matmul-rsi-msprof.md](docs/matmul-rsi-msprof.md).
