@@ -111,6 +111,7 @@
     let lastWindowKey = '';
     let lastPlayheadTxt = '';
     let alertScope = 'single'; // 'single' (per-unit columns + pipeline breaks) | 'all' (32-core grid)
+    let alertRollMode = true;  // true = live chronological rolling scroll with playhead; false = static all
     let alertVerOverride = null; // null (follows pipeCompareMode/pipeActiveVer) | 'A' | 'B' | 'AB'
     let coreViewMode = 'B';    // 'B' | 'A' | 'diff'
     let coreGridCollapsed = false;
@@ -388,17 +389,19 @@
 
         for (const unitKey of PipelineIR.HW_UNIT_ORDER) {
           const meta = UNIT_META[unitKey] || { title: unitKey, sub: '' };
-          const items = hwList.filter(a => a.hwUnit === unitKey);
+          const items = hwList.filter(a => a.hwUnit === unitKey).slice().sort((x, y) => (x.triggerUs || 0) - (y.triggerUs || 0));
           if (!items.length) continue;
           const stCls = items.some(x => x.severity === 'critical') ? 'has-crit' : 'has-warn';
           const bodyHtml = items.map((a, idx) => {
             const cidIdx = clickLookup.push(a) - 1;
             const dTag = diffTagFn ? diffTagFn(a) : '';
+            const trig = a.triggerUs != null ? a.triggerUs : 0;
             return `
-              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="${escHtml(unitKey)}" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-alert-title="${escHtml(a.title)}" title="点击聚焦关联硬件泳道">
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="${escHtml(unitKey)}" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-trigger-us="${trig.toFixed(4)}" data-alert-title="${escHtml(a.title)}" title="点击聚焦关联硬件泳道">
                 <div class="alert-flow-bar"><i></i></div>
                 <div class="alert-top">
                   <span class="alert-idx">告警${idx + 1}</span>
+                  <span class="alert-ts">@${trig.toFixed(2)}μs</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
@@ -409,35 +412,41 @@
             `;
           }).join('');
           cols.push(`
-            <div class="alert-unit-col hw ${stCls}" data-hw-unit="${escHtml(unitKey)}">
+            <div class="alert-unit-col hw ${stCls}" data-hw-unit="${escHtml(unitKey)}" data-total-cnt="${items.length}">
               <div class="alert-col-head hw ${stCls}">
                 <div>
                   <div>${escHtml(meta.title)}</div>
                   <div class="col-sub">${escHtml(meta.sub)}</div>
                 </div>
-                <span class="alert-col-cnt">${items.length}</span>
+                <span class="alert-col-cnt" data-role="col-cnt">${items.length}</span>
               </div>
-              <div class="alert-col-body">${bodyHtml}</div>
+              <div class="alert-col-body">
+                ${bodyHtml}
+                <div class="alert-col-waiting" data-role="col-wait" hidden>随流水推进中，待触发告警…</div>
+              </div>
             </div>
           `);
         }
 
         if (pList.length) {
           const pipeStCls = pCrit > 0 ? 'has-crit' : 'has-warn';
+          const sortedPipe = pList.slice().sort((x, y) => (x.triggerUs || 0) - (y.triggerUs || 0));
           let breakIdx = 0;
           let pipeIdx = 0;
-          const pipeBodyHtml = pList.map((a) => {
+          const pipeBodyHtml = sortedPipe.map((a) => {
             const cidIdx = clickLookup.push(a) - 1;
             const isBreak = a.id && a.id.startsWith('pipe.break.');
             const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
             const dTag = diffTagFn ? diffTagFn(a) : '';
             const bStart = a.breakStartUs != null ? a.breakStartUs.toFixed(4) : '';
             const bEnd = a.breakEndUs != null ? a.breakEndUs.toFixed(4) : '';
+            const trig = a.triggerUs != null ? a.triggerUs : 0;
             return `
-              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="PIPELINE" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-break-start="${bStart}" data-break-end="${bEnd}" data-alert-title="${escHtml(a.title)}" title="点击跳转至流水断连时刻或木桶核">
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="PIPELINE" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-trigger-us="${trig.toFixed(4)}" data-break-start="${bStart}" data-break-end="${bEnd}" data-alert-title="${escHtml(a.title)}" title="点击跳转至流水断连时刻或木桶核">
                 <div class="alert-flow-bar"><i data-role="break-fill"></i></div>
                 <div class="alert-top">
                   <span class="alert-idx">${prefix}</span>
+                  <span class="alert-ts">@${trig.toFixed(2)}μs</span>
                   <span class="alert-live-pill" data-role="break-pill">▶ 断连中</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
@@ -449,15 +458,18 @@
             `;
           }).join('');
           cols.push(`
-            <div class="alert-unit-col pipe ${pipeStCls}" data-hw-unit="PIPELINE">
+            <div class="alert-unit-col pipe ${pipeStCls}" data-hw-unit="PIPELINE" data-total-cnt="${sortedPipe.length}">
               <div class="alert-col-head pipe ${pipeStCls}">
                 <div>
                   <div>流水告警</div>
                   <div class="col-sub">断连 / 掩盖 / 并发 / 均衡</div>
                 </div>
-                <span class="alert-col-cnt">${pList.length}</span>
+                <span class="alert-col-cnt" data-role="col-cnt">${sortedPipe.length}</span>
               </div>
-              <div class="alert-col-body">${pipeBodyHtml}</div>
+              <div class="alert-col-body">
+                ${pipeBodyHtml}
+                <div class="alert-col-waiting" data-role="col-wait" hidden>随流水推进中，待触发断连…</div>
+              </div>
             </div>
           `);
         }
@@ -1364,61 +1376,99 @@
       const hitHwTitles = [];
       const hitUnits = new Set();
 
-      // Match active cards against current timestamp / active hardware units + update break sweep fill!
-      const cards = colsEl.querySelectorAll('.alert-item[data-hw-unit]');
-      const cardStates = [];
-      cards.forEach((card) => {
-        const unit = card.dataset.hwUnit;
-        const bs = card.dataset.breakStart;
-        const be = card.dataset.breakEnd;
-        const tLane = card.dataset.targetLane;
-        let isHit = false;
-        if (unit === 'PIPELINE') {
-          if (bs !== '' && be !== '') {
-            const s = Number(bs), e = Number(be);
-            const fillEl = card.querySelector('[data-role="break-fill"]');
-            const pillEl = card.querySelector('[data-role="break-pill"]');
-            if (t >= s && t <= e) {
-              isHit = true;
-              const prog = e > s ? Math.max(0, Math.min(100, ((t - s) / (e - s)) * 100)) : 100;
-              if (fillEl) fillEl.style.width = prog.toFixed(1) + '%';
-              if (pillEl) pillEl.textContent = `▶ 断连 ${prog.toFixed(0)}%`;
-              hitBreaks.push(card.dataset.alertTitle || '流水断连');
-              hitUnits.add('PIPELINE');
-            } else {
-              if (fillEl) fillEl.style.width = t > e ? '100%' : '0%';
-              if (pillEl) pillEl.textContent = '▶ 断连中';
+      // Match active cards against current timestamp / active hardware units + chronological rolling scroll!
+      const colEls = colsEl.querySelectorAll('.alert-unit-col[data-hw-unit]');
+      let rolledSig = '';
+      colEls.forEach((col) => {
+        const body = col.querySelector('.alert-col-body');
+        const waitEl = col.querySelector('[data-role="col-wait"]');
+        const cntEl = col.querySelector('[data-role="col-cnt"]');
+        const cards = col.querySelectorAll('.alert-item[data-hw-unit]');
+        const total = cards.length;
+        let visibleCount = 0;
+        let newlyRevealed = false;
+        let latestHitCard = null;
+        const unitKey = col.dataset.hwUnit;
+
+        cards.forEach((card) => {
+          const trigUs = Number(card.dataset.triggerUs || 0);
+          const shouldShow = !alertRollMode || trigUs <= t + 0.02;
+          const wasPending = card.classList.contains('is-pending');
+          card.classList.toggle('is-pending', !shouldShow);
+          if (shouldShow) {
+            visibleCount++;
+            if (wasPending) {
+              newlyRevealed = true;
+              card.classList.remove('just-rolled');
+              void card.offsetWidth;
+              card.classList.add('just-rolled');
             }
           }
-        } else if (activeUnits.has(unit)) {
-          if (!useHover || tLane === '' || Number(tLane) === hoveredTrackInfo.laneId || activeUnits.has(unit)) {
-            isHit = true;
-            hitUnits.add(unit);
-            if (hitHwTitles.length < 3 && card.dataset.alertTitle) hitHwTitles.push(card.dataset.alertTitle);
+
+          const unit = card.dataset.hwUnit;
+          const bs = card.dataset.breakStart;
+          const be = card.dataset.breakEnd;
+          const tLane = card.dataset.targetLane;
+          let isHit = false;
+          if (shouldShow) {
+            if (unit === 'PIPELINE') {
+              if (bs !== '' && be !== '') {
+                const s = Number(bs), e = Number(be);
+                const fillEl = card.querySelector('[data-role="break-fill"]');
+                const pillEl = card.querySelector('[data-role="break-pill"]');
+                if (t >= s && t <= e) {
+                  isHit = true;
+                  const prog = e > s ? Math.max(0, Math.min(100, ((t - s) / (e - s)) * 100)) : 100;
+                  if (fillEl) fillEl.style.width = prog.toFixed(1) + '%';
+                  if (pillEl) pillEl.textContent = `断连 ${prog.toFixed(0)}%`;
+                  hitBreaks.push(card.dataset.alertTitle || '流水断连');
+                  hitUnits.add('PIPELINE');
+                } else {
+                  if (fillEl) fillEl.style.width = t > e ? '100%' : '0%';
+                  if (pillEl) pillEl.textContent = '断连中';
+                }
+              }
+            } else if (activeUnits.has(unit)) {
+              if (!useHover || tLane === '' || Number(tLane) === hoveredTrackInfo.laneId || activeUnits.has(unit)) {
+                isHit = true;
+                hitUnits.add(unit);
+                if (hitHwTitles.length < 3 && card.dataset.alertTitle) hitHwTitles.push(card.dataset.alertTitle);
+              }
+            }
+          }
+          card.classList.toggle('is-live-hit', isHit);
+          if (isHit) latestHitCard = card;
+        });
+
+        col.classList.toggle('is-live', hitUnits.has(unitKey));
+        if (waitEl) waitEl.hidden = visibleCount > 0;
+        if (cntEl) {
+          const txt = alertRollMode ? `${visibleCount}/${total}` : String(total);
+          if (cntEl.textContent !== txt) cntEl.textContent = txt;
+        }
+        rolledSig += `${visibleCount},`;
+
+        // Smooth auto-scroll inside the column when new alert rolls in or playhead sweeps through items (pause if hovered)
+        if (body && !body.matches(':hover')) {
+          if (newlyRevealed) {
+            body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+          } else if (state.playing && body.scrollHeight > body.clientHeight + 8) {
+            if (latestHitCard) {
+              const targetTop = Math.max(0, latestHitCard.offsetTop - body.offsetTop - 10);
+              if (Math.abs(body.scrollTop - targetTop) > 16) {
+                body.scrollTo({ top: targetTop, behavior: 'smooth' });
+              }
+            } else if (alertRollMode && visibleCount > 1) {
+              const ratio = Math.max(0, Math.min(1, t / Math.max(0.001, state.totalSpan)));
+              body.scrollTop = ratio * (body.scrollHeight - body.clientHeight);
+            }
           }
         }
-        cardStates.push({ card, isHit });
       });
 
-      const key = `${useHover ? 'H' : 'P'}|${[...hitUnits].sort().join(',')}|${hitBreaks.join(',')}|${hitHwTitles.join(',')}|${activeOps.join(',')}`;
+      const key = `${useHover ? 'H' : 'P'}|${rolledSig}|${[...hitUnits].sort().join(',')}|${hitBreaks.join(',')}|${hitHwTitles.join(',')}|${activeOps.join(',')}`;
       if (key === lastLiveAlertKey) return;
       lastLiveAlertKey = key;
-
-      colsEl.querySelectorAll('.alert-unit-col[data-hw-unit]').forEach((col) => {
-        col.classList.toggle('is-live', hitUnits.has(col.dataset.hwUnit));
-      });
-      const scrolledCols = new Set();
-      for (const { card, isHit } of cardStates) {
-        card.classList.toggle('is-live-hit', isHit);
-        if (isHit) {
-          const body = card.closest('.alert-col-body');
-          if (body && !scrolledCols.has(body) && body.scrollHeight > body.clientHeight + 4) {
-            scrolledCols.add(body);
-            const targetTop = Math.max(0, card.offsetTop - body.offsetTop - 8);
-            if (Math.abs(body.scrollTop - targetTop) > 12) body.scrollTop = targetTop;
-          }
-        }
-      }
 
       const dotEl = document.getElementById('alertLiveDot');
       const hitsEl = document.getElementById('alertLiveHits');
@@ -1432,7 +1482,7 @@
         } else if (hitHwTitles.length) {
           hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; <b class="hw-hit">命中告警: ${escHtml(hitHwTitles.join(' · '))}</b>`;
         } else {
-          hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; 当前时刻关联单元无触发告警`;
+          hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; 随时间轴滚动追踪中`;
         }
       }
     }
@@ -1809,6 +1859,17 @@
           renderOverview();
         };
       });
+
+      const rollBtn = document.getElementById('alertRollToggleBtn');
+      if (rollBtn) {
+        rollBtn.onclick = () => {
+          alertRollMode = !alertRollMode;
+          rollBtn.classList.toggle('active', alertRollMode);
+          rollBtn.textContent = alertRollMode ? '实时滚动：开' : '实时滚动：关';
+          lastLiveAlertKey = '';
+          renderFrame();
+        };
+      }
 
       const copyAgentText = () => {
         const txt = lastAgentReportText || '';
