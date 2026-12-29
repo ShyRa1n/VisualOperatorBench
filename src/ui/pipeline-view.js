@@ -1433,7 +1433,14 @@
           if (isHit) latestHitCard = card;
         });
 
-        col.hidden = visibleCount === 0;
+        const wasColHidden = col.hidden;
+        const shouldHideCol = visibleCount === 0;
+        col.hidden = shouldHideCol;
+        if (wasColHidden && !shouldHideCol) {
+          col.classList.remove('col-entering');
+          void col.offsetWidth;
+          col.classList.add('col-entering');
+        }
         col.classList.toggle('is-live', visibleCount > 0 && hitUnits.has(unitKey));
         if (cntEl) {
           const txt = alertRollMode ? String(visibleCount) : String(total);
