@@ -420,10 +420,7 @@
                 </div>
                 <span class="alert-col-cnt" data-role="col-cnt">${items.length}</span>
               </div>
-              <div class="alert-col-body">
-                ${bodyHtml}
-                <div class="alert-col-waiting" data-role="col-wait" hidden>随流水推进中，待触发告警…</div>
-              </div>
+              <div class="alert-col-body">${bodyHtml}</div>
             </div>
           `);
         }
@@ -466,10 +463,7 @@
                 </div>
                 <span class="alert-col-cnt" data-role="col-cnt">${sortedPipe.length}</span>
               </div>
-              <div class="alert-col-body">
-                ${pipeBodyHtml}
-                <div class="alert-col-waiting" data-role="col-wait" hidden>随流水推进中，待触发断连…</div>
-              </div>
+              <div class="alert-col-body">${pipeBodyHtml}</div>
             </div>
           `);
         }
@@ -1381,7 +1375,6 @@
       let rolledSig = '';
       colEls.forEach((col) => {
         const body = col.querySelector('.alert-col-body');
-        const waitEl = col.querySelector('[data-role="col-wait"]');
         const cntEl = col.querySelector('[data-role="col-cnt"]');
         const cards = col.querySelectorAll('.alert-item[data-hw-unit]');
         const total = cards.length;
@@ -1440,10 +1433,10 @@
           if (isHit) latestHitCard = card;
         });
 
-        col.classList.toggle('is-live', hitUnits.has(unitKey));
-        if (waitEl) waitEl.hidden = visibleCount > 0;
+        col.hidden = visibleCount === 0;
+        col.classList.toggle('is-live', visibleCount > 0 && hitUnits.has(unitKey));
         if (cntEl) {
-          const txt = alertRollMode ? `${visibleCount}/${total}` : String(total);
+          const txt = alertRollMode ? String(visibleCount) : String(total);
           if (cntEl.textContent !== txt) cntEl.textContent = txt;
         }
         rolledSig += `${visibleCount},`;
