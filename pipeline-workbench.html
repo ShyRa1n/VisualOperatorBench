@@ -174,8 +174,9 @@
           <select id="speedSelect" title="播放倍速">
             <option value="0.25">0.25×</option>
             <option value="0.5">0.5×</option>
-            <option value="1" selected>1×</option>
+            <option value="1" selected>1× (标准)</option>
             <option value="2">2×</option>
+            <option value="4">4×</option>
           </select>
           <div class="playhead-readout" id="pipePlayheadReadout">t = 0.00 μs</div>
         </div>
@@ -247,6 +248,7 @@
         <span class="core-ov-hint">按硬件单元分组 + 流水断连 · 点击定位泳道或断连时刻</span>
       </div>
       <div class="hero-head-right">
+        <button id="alertRollToggleBtn" class="btn-mini active" type="button" title="开启后随播放进度按时间顺序逐条滚入告警；关闭则静态展示全部告警">实时滚动：开</button>
         <div class="seg" id="alertVerSeg" title="切换查看版本 B、版本 A 或 A/B 双版本告警对照">
           <button data-v="B" class="active">版本 B</button>
           <button data-v="A">版本 A</button>
@@ -260,7 +262,7 @@
       </div>
     </div>
 
-    <!-- Live Playhead / Viewport Sync Strip (fixed 34px height, zero jitter) -->
+    <!-- Live Playhead / Viewport Sync Strip (fixed 34px height, zero jitter, flowing progress rail) -->
     <div class="alert-live-strip" id="alertLiveStrip">
       <span class="live-dot" id="alertLiveDot"></span>
       <span class="live-time mono" id="alertLiveTime">t = 0.00 μs</span>
@@ -268,6 +270,7 @@
       <span class="live-scope mono" id="alertWindowTag">全局视窗</span>
       <span class="live-sep">|</span>
       <span class="live-hits" id="alertLiveHits">播放、拖动、悬停或缩放上方指令流水时，下方告警与断连实时联动刷新</span>
+      <div class="alert-live-progress"><i id="alertLiveProgressBar"></i></div>
     </div>
 
     <!-- A/B Comparison Summary Strip (visible only in A/B compare mode) -->

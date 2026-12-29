@@ -5,6 +5,8 @@
 
   const LANES = PipelineIR.LANES;
   const ARCH = ArchProfiles.SIMPLIFIED_DATAFLOW;
+  const FONT_UI = '"Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+  const FONT_MONO = '"Cascadia Mono", "Consolas", "PingFang SC", "Microsoft YaHei UI", monospace';
   const TOP_PAD = 4, ROW_H = 26, GROUP_GAP = 6, BOT_PAD = 4;
   const LANE_Y = LANES.map((_, i) => TOP_PAD + i * ROW_H + (i >= 6 ? GROUP_GAP : 0) + (i >= 10 ? GROUP_GAP : 0));
   const TRACK_H = LANE_Y[LANES.length - 1] + ROW_H + BOT_PAD;
@@ -99,6 +101,7 @@
    */
   function create(host) {
     const simpleHitBoxes = { A: [], B: [] };
+    const laneHeat = { A: new Float32Array(LANES.length), B: new Float32Array(LANES.length) };
     let dragState = null;
     let cachedAnA = null;
     let cachedAnB = null;
@@ -108,6 +111,7 @@
     let lastWindowKey = '';
     let lastPlayheadTxt = '';
     let alertScope = 'single'; // 'single' (per-unit columns + pipeline breaks) | 'all' (32-core grid)
+    let alertRollMode = true;  // true = live chronological rolling scroll with playhead; false = static all
     let alertVerOverride = null; // null (follows pipeCompareMode/pipeActiveVer) | 'A' | 'B' | 'AB'
     let coreViewMode = 'B';    // 'B' | 'A' | 'diff'
     let coreGridCollapsed = false;
@@ -385,17 +389,19 @@
 
         for (const unitKey of PipelineIR.HW_UNIT_ORDER) {
           const meta = UNIT_META[unitKey] || { title: unitKey, sub: '' };
-          const items = hwList.filter(a => a.hwUnit === unitKey);
+          const items = hwList.filter(a => a.hwUnit === unitKey).slice().sort((x, y) => (x.triggerUs || 0) - (y.triggerUs || 0));
           if (!items.length) continue;
           const stCls = items.some(x => x.severity === 'critical') ? 'has-crit' : 'has-warn';
           const bodyHtml = items.map((a, idx) => {
             const cidIdx = clickLookup.push(a) - 1;
             const dTag = diffTagFn ? diffTagFn(a) : '';
+            const trig = a.triggerUs != null ? a.triggerUs : 0;
             return `
-              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="${escHtml(unitKey)}" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-alert-title="${escHtml(a.title)}" title="点击聚焦关联硬件泳道">
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="${escHtml(unitKey)}" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-trigger-us="${trig.toFixed(4)}" data-alert-title="${escHtml(a.title)}" title="点击聚焦关联硬件泳道">
+                <div class="alert-flow-bar"><i></i></div>
                 <div class="alert-top">
                   <span class="alert-idx">告警${idx + 1}</span>
-                  <span class="alert-live-pill">▶ 命中</span>
+                  <span class="alert-ts">@${trig.toFixed(2)}μs</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
@@ -406,13 +412,13 @@
             `;
           }).join('');
           cols.push(`
-            <div class="alert-unit-col hw ${stCls}" data-hw-unit="${escHtml(unitKey)}">
+            <div class="alert-unit-col hw ${stCls}" data-hw-unit="${escHtml(unitKey)}" data-total-cnt="${items.length}">
               <div class="alert-col-head hw ${stCls}">
                 <div>
                   <div>${escHtml(meta.title)}</div>
                   <div class="col-sub">${escHtml(meta.sub)}</div>
                 </div>
-                <span class="alert-col-cnt">${items.length}</span>
+                <span class="alert-col-cnt" data-role="col-cnt">${items.length}</span>
               </div>
               <div class="alert-col-body">${bodyHtml}</div>
             </div>
@@ -421,20 +427,24 @@
 
         if (pList.length) {
           const pipeStCls = pCrit > 0 ? 'has-crit' : 'has-warn';
+          const sortedPipe = pList.slice().sort((x, y) => (x.triggerUs || 0) - (y.triggerUs || 0));
           let breakIdx = 0;
           let pipeIdx = 0;
-          const pipeBodyHtml = pList.map((a) => {
+          const pipeBodyHtml = sortedPipe.map((a) => {
             const cidIdx = clickLookup.push(a) - 1;
             const isBreak = a.id && a.id.startsWith('pipe.break.');
             const prefix = isBreak ? `断连${++breakIdx}` : `流水${++pipeIdx}`;
             const dTag = diffTagFn ? diffTagFn(a) : '';
             const bStart = a.breakStartUs != null ? a.breakStartUs.toFixed(4) : '';
             const bEnd = a.breakEndUs != null ? a.breakEndUs.toFixed(4) : '';
+            const trig = a.triggerUs != null ? a.triggerUs : 0;
             return `
-              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="PIPELINE" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-break-start="${bStart}" data-break-end="${bEnd}" data-alert-title="${escHtml(a.title)}" title="点击跳转至流水断连时刻或木桶核">
+              <div role="button" tabindex="0" class="alert-item ${a.severity}" data-col-alert="${cidIdx}" data-hw-unit="PIPELINE" data-target-lane="${a.targetLane != null ? a.targetLane : ''}" data-trigger-us="${trig.toFixed(4)}" data-break-start="${bStart}" data-break-end="${bEnd}" data-alert-title="${escHtml(a.title)}" title="点击跳转至流水断连时刻或木桶核">
+                <div class="alert-flow-bar"><i data-role="break-fill"></i></div>
                 <div class="alert-top">
                   <span class="alert-idx">${prefix}</span>
-                  <span class="alert-live-pill">▶ 断连中</span>
+                  <span class="alert-ts">@${trig.toFixed(2)}μs</span>
+                  <span class="alert-live-pill" data-role="break-pill">▶ 断连中</span>
                   ${dTag}
                   <span class="alert-thresh">${escHtml(a.thresholdText)}</span>
                 </div>
@@ -445,13 +455,13 @@
             `;
           }).join('');
           cols.push(`
-            <div class="alert-unit-col pipe ${pipeStCls}" data-hw-unit="PIPELINE">
+            <div class="alert-unit-col pipe ${pipeStCls}" data-hw-unit="PIPELINE" data-total-cnt="${sortedPipe.length}">
               <div class="alert-col-head pipe ${pipeStCls}">
                 <div>
                   <div>流水告警</div>
                   <div class="col-sub">断连 / 掩盖 / 并发 / 均衡</div>
                 </div>
-                <span class="alert-col-cnt">${pList.length}</span>
+                <span class="alert-col-cnt" data-role="col-cnt">${sortedPipe.length}</span>
               </div>
               <div class="alert-col-body">${pipeBodyHtml}</div>
             </div>
@@ -871,6 +881,13 @@
       const snap = PipelineIR.sampleAtTime(pVer, state.playhead);
       const activeLaneSet = new Set(snap.active.map(e => e.laneId));
 
+      // Smooth activity envelope per lane (eliminates harsh strobe flashing on short AIV1/AIV2 bursts -> continuous flow!)
+      const heatArr = laneHeat[trackKey] || laneHeat.B;
+      for (let i = 0; i < LANES.length; i++) {
+        if (activeLaneSet.has(i)) heatArr[i] = 1.0;
+        else heatArr[i] = state.playing ? Math.max(0, heatArr[i] - 0.032) : 0;
+      }
+
       const sc = Math.min((w - 8) / ARCH.width, (h - 8) / ARCH.height);
       const offX = (w - ARCH.width * sc) / 2;
       const offY = (h - ARCH.height * sc) / 2;
@@ -903,42 +920,72 @@
         ctx.fillStyle = scBox.accent;
         ctx.beginPath(); ctx.arc(x + 12, y + 13, 3.2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#202124';
-        ctx.font = '600 10.5px "Google Sans", "Segoe UI Variable Text", sans-serif';
+        ctx.font = `600 11px ${FONT_UI}`;
         ctx.textAlign = 'left';
         ctx.fillText(scBox.label, x + 21, y + 16.5);
         ctx.restore();
       }
 
-      // 2. Datapaths: Crisp PCB-style orthogonal buses (zero muddy glow!)
+      // 2. Datapaths: Continuously Flowing Animated Data Streams (AIC + AIV1 + AIV2)
       for (const edge of ARCH.edges) {
         const pct = Math.max(...edge.lanes.map(l => an.laneUtilPct[l] || 0));
-        const isLive = edge.lanes.some(l => activeLaneSet.has(l));
+        const heat = Math.max(...edge.lanes.map(l => heatArr[l] || 0));
+        const isLive = heat > 0.08;
         const isFocused = edge.lanes.includes(state.focusedLane);
-        const lineW = isLive || isFocused ? 2.1 : (edge.group === 'sync' ? 1.15 : 1.35);
+        const lineW = isLive || isFocused ? 2.0 : (edge.group === 'sync' ? 1.15 : 1.3);
 
         ctx.save();
-        ctx.globalAlpha = isLive || isFocused ? 0.95 : (pct > 1 ? 0.42 : 0.22);
-        if (edge.group === 'sync' && !isLive) ctx.setLineDash([3, 3]);
-        drawPolylineArrow(ctx, edge.points, isLive || isFocused ? edge.color : '#80868b', lineW, isLive ? 6.5 : 5, edge.bidirectional);
-        ctx.setLineDash([]);
+        if (isLive || isFocused) {
+          // Soft bus conduit glow
+          ctx.globalAlpha = 0.16 * Math.max(0.5, heat);
+          ctx.strokeStyle = edge.color;
+          ctx.lineWidth = 5.2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(edge.points[0][0], edge.points[0][1]);
+          for (let i = 1; i < edge.points.length; i++) ctx.lineTo(edge.points[i][0], edge.points[i][1]);
+          ctx.stroke();
 
-        // Clean traveling data beads on active buses
-        if (isLive) {
-          for (const offset of [0, 0.5]) {
-            const pt = samplePolyline(edge.points, (state.animPhase * 0.72 + offset) % 1);
-            ctx.globalAlpha = 1;
+          // Marching flowing stream dashes along exact dataflow direction
+          ctx.globalAlpha = 0.45 + 0.55 * heat;
+          ctx.setLineDash([7, 5]);
+          ctx.lineDashOffset = -(state.animPhase * 38);
+          drawPolylineArrow(ctx, edge.points, edge.color, lineW, 6.5, edge.bidirectional);
+          ctx.setLineDash([]);
+
+          // Flowing comet packets gliding smoothly along the entire path
+          const pktCount = edge.points.length > 2 ? 3 : 2;
+          for (let k = 0; k < pktCount; k++) {
+            const baseT = (state.animPhase * 0.85 + k / pktCount) % 1;
+            // Comet tail
+            for (let tail = 2; tail >= 1; tail--) {
+              const tt = Math.max(0, baseT - tail * 0.06);
+              const tp = samplePolyline(edge.points, tt);
+              ctx.globalAlpha = (0.35 / tail) * heat;
+              ctx.fillStyle = edge.color;
+              ctx.beginPath(); ctx.arc(tp.x, tp.y, 2.5 - tail * 0.5, 0, Math.PI * 2); ctx.fill();
+            }
+            // Bright packet head
+            const pt = samplePolyline(edge.points, baseT);
+            ctx.globalAlpha = Math.min(1, 0.35 + heat * 0.65);
             ctx.fillStyle = '#ffffff';
             ctx.strokeStyle = edge.color;
-            ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.lineWidth = 1.9;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           }
+        } else {
+          ctx.globalAlpha = pct > 1 ? 0.40 : 0.20;
+          if (edge.group === 'sync') ctx.setLineDash([3, 3]);
+          drawPolylineArrow(ctx, edge.points, '#80868b', lineW, 5, edge.bidirectional);
+          ctx.setLineDash([]);
         }
 
         if (edge.label) {
           const lx = edge.labelPos ? edge.labelPos[0] : samplePolyline(edge.points, 0.5).x;
           const ly = edge.labelPos ? edge.labelPos[1] : samplePolyline(edge.points, 0.5).y;
           ctx.globalAlpha = 1;
-          ctx.font = (isLive ? '700 ' : '600 ') + '8.5px "Roboto Mono", monospace';
+          ctx.font = `${isLive ? '700' : '600'} 9.5px ${FONT_MONO}`;
           ctx.textAlign = 'center';
           const txt = edge.label;
           const tw = ctx.measureText(txt).width + 8;
@@ -953,7 +1000,7 @@
         ctx.restore();
       }
 
-      // 3. Hardware Units: Clean Material 3 Tonal Cards (NO fuzzy neon shadowBlur!)
+      // 3. Hardware Units: Clean Material 3 Tonal Cards with smooth flow sheen (zero strobe flash!)
       const hits = [];
       const palette = {
         gm:      { idleBg: '#f1f8f9', liveBg: '#e4f7fb', accent: '#007b83', fg: '#004d52' },
@@ -968,14 +1015,14 @@
       for (const node of ARCH.nodes) {
         const [x, y, nw, nh] = node.rect;
         const pct = Math.max(...node.lanes.map(l => an.laneUtilPct[l] || 0));
-        const isLive = node.lanes.some(l => activeLaneSet.has(l));
+        const heat = Math.max(...node.lanes.map(l => heatArr[l] || 0));
+        const isLive = heat > 0.08;
         const isFocused = node.lanes.includes(state.focusedLane);
         const pal = palette[node.kind] || palette.scalar;
         const highlighted = isLive || isFocused;
 
         ctx.save();
-        // Subtle crisp elevation shadow (Google M3 style, zero neon haze)
-        ctx.shadowColor = highlighted ? 'rgba(60,64,67,0.16)' : 'rgba(60,64,67,0.06)';
+        ctx.shadowColor = highlighted ? 'rgba(60,64,67,0.14)' : 'rgba(60,64,67,0.06)';
         ctx.shadowBlur = highlighted ? 5 : 2;
         ctx.shadowOffsetY = highlighted ? 2 : 1;
         ctx.fillStyle = highlighted ? pal.liveBg : pal.idleBg;
@@ -985,8 +1032,21 @@
         ctx.fill(); ctx.stroke();
         ctx.restore();
 
-        // Crisp top-right live pulse dot on active units
+        // Flowing internal shimmer sweep inside active hardware units (UB1, UB2, VECTOR, CUBE, L1, FixP...)
         if (isLive && node.kind !== 'gm' && node.kind !== 'sync') {
+          ctx.save();
+          drawRoundRect(ctx, x + 1, y + 1, nw - 2, nh - 2, 7);
+          ctx.clip();
+          const sweepX = x - nw * 0.4 + ((state.animPhase * 0.65) % 1) * (nw * 1.8);
+          const grad = ctx.createLinearGradient(sweepX - 24, y, sweepX + 24, y);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(0.5, 'rgba(255,255,255,0.48)');
+          grad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(x, y, nw, nh);
+          ctx.restore();
+
+          // Crisp top-right live pulse dot
           ctx.fillStyle = pal.accent;
           ctx.beginPath(); ctx.arc(x + nw - 6.5, y + 6.5, 2.7, 0, Math.PI * 2); ctx.fill();
         }
@@ -1004,18 +1064,18 @@
 
         ctx.fillStyle = highlighted ? (pal.liveFg || pal.fg) : pal.fg;
         ctx.textAlign = 'center';
-        ctx.font = (nh < 28 ? '600 9.5px' : '700 10.5px') + ' "Google Sans", "Segoe UI Variable Text", sans-serif';
+        ctx.font = `${nh < 28 ? '600 10px' : '700 11px'} ${FONT_UI}`;
         const cy = node.id === 'GM' ? y + nh / 2 - 4 : (y + (nh >= 68 ? nh * 0.37 : (nh >= 34 ? nh * 0.44 : nh * 0.62)));
         ctx.fillText(node.label, x + nw / 2, cy);
 
         if (node.sub && nh >= 34) {
-          ctx.fillStyle = node.kind === 'sync' ? 'rgba(255,255,255,0.9)' : '#5f6368';
-          ctx.font = '500 8.2px "Roboto Mono", monospace';
-          ctx.fillText(node.sub, x + nw / 2, cy + 12, nw - 10);
+          ctx.fillStyle = node.kind === 'sync' ? 'rgba(255,255,255,0.92)' : '#5f6368';
+          ctx.font = `400 9px ${FONT_UI}`;
+          ctx.fillText(node.sub, x + nw / 2, cy + 12.5, nw - 10);
         }
         if (nh >= 68 && node.id !== 'GM') {
           ctx.fillStyle = pal.accent;
-          ctx.font = '700 10px "Roboto Mono", monospace';
+          ctx.font = `700 10.5px ${FONT_MONO}`;
           ctx.fillText(pct.toFixed(1) + '%', x + nw / 2, cy + 27);
         }
 
@@ -1026,7 +1086,7 @@
         ctx.fillStyle = 'rgba(248, 249, 250, 0.72)';
         ctx.fillRect(0, 0, ARCH.width, ARCH.height);
         ctx.fillStyle = '#5f6368';
-        ctx.font = '600 15px "Google Sans", sans-serif';
+        ctx.font = `600 15px ${FONT_UI}`;
         ctx.textAlign = 'center';
         ctx.fillText(`Core #${pVer.selectedCoreId} 当前空闲（未分配指令）`, ARCH.width / 2, ARCH.height / 2);
       }
@@ -1051,7 +1111,7 @@
 
       ctx.strokeStyle = '#dadce0';
       ctx.fillStyle = '#5f6368';
-      ctx.font = '10px "Roboto Mono", monospace';
+      ctx.font = `500 10.5px ${FONT_MONO}`;
       ctx.textAlign = 'center';
 
       const first = Math.ceil(viewStart / step) * step;
@@ -1130,7 +1190,7 @@
 
       if (pVer.isCoreIdle) {
         ctx.fillStyle = '#80868b';
-        ctx.font = '500 13px "Google Sans", sans-serif';
+        ctx.font = `500 13px ${FONT_UI}`;
         ctx.textAlign = 'center';
         ctx.fillText(`Core #${pVer.selectedCoreId} 当前空闲，无执行指令（点击顶部蓝色/红色活跃核查看流水）`, w / 2, h / 2);
         return;
@@ -1194,7 +1254,7 @@
         if (bw >= 38) {
           ctx.globalAlpha = isDim ? 0.35 : 1;
           ctx.fillStyle = '#ffffff';
-          ctx.font = '600 9.5px "Roboto Mono", monospace';
+          ctx.font = `600 10px ${FONT_MONO}`;
           ctx.textAlign = 'left';
           const lbl = ev.opcode.length * 6 < bw - 6 ? ev.opcode : lane.short;
           ctx.fillText(lbl, x1 + 4, y + bh - 4);
@@ -1270,6 +1330,11 @@
 
       const timeEl = document.getElementById('alertLiveTime');
       if (timeEl) timeEl.textContent = (useHover ? '悬停 ' : 't = ') + fmtTime(t);
+      const progBar = document.getElementById('alertLiveProgressBar');
+      if (progBar) {
+        const pct = Math.max(0, Math.min(100, (t / Math.max(0.001, state.totalSpan)) * 100));
+        progBar.style.width = pct.toFixed(2) + '%';
+      }
 
       const activeUnits = new Set();
       const activeOps = [];
@@ -1280,10 +1345,21 @@
         } else {
           activeOps.push(`${LANES[hoveredTrackInfo.laneId].full} (空隙)`);
         }
-      } else if (mainSnap && mainSnap.active) {
-        for (const ev of mainSnap.active) {
-          for (const u of (LANE_TO_HW_UNITS[ev.laneId] || [])) activeUnits.add(u);
-          if (activeOps.length < 3) activeOps.push(`${LANES[ev.laneId].subcore}.${LANES[ev.laneId].short}`);
+      } else {
+        // Use smoothed laneHeat so bottom alert cards flow continuously instead of strobing on short bursts!
+        const activeHeat = laneHeat[state.pipeActiveVer === 'A' ? 'A' : 'B'];
+        if (activeHeat) {
+          for (let lid = 0; lid < LANES.length; lid++) {
+            if (activeHeat[lid] > 0.12) {
+              for (const u of (LANE_TO_HW_UNITS[lid] || [])) activeUnits.add(u);
+            }
+          }
+        }
+        if (mainSnap && mainSnap.active) {
+          for (const ev of mainSnap.active) {
+            for (const u of (LANE_TO_HW_UNITS[ev.laneId] || [])) activeUnits.add(u);
+            if (activeOps.length < 3) activeOps.push(`${LANES[ev.laneId].subcore}.${LANES[ev.laneId].short}`);
+          }
         }
       }
 
@@ -1294,53 +1370,105 @@
       const hitHwTitles = [];
       const hitUnits = new Set();
 
-      // Match active cards against current timestamp / active hardware units
-      const cards = colsEl.querySelectorAll('.alert-item[data-hw-unit]');
-      const cardStates = [];
-      cards.forEach((card) => {
-        const unit = card.dataset.hwUnit;
-        const bs = card.dataset.breakStart;
-        const be = card.dataset.breakEnd;
-        const tLane = card.dataset.targetLane;
-        let isHit = false;
-        if (unit === 'PIPELINE') {
-          if (bs !== '' && be !== '') {
-            const s = Number(bs), e = Number(be);
-            if (t >= s && t <= e) {
-              isHit = true;
-              hitBreaks.push(card.dataset.alertTitle || '流水断连');
-              hitUnits.add('PIPELINE');
+      // Match active cards against current timestamp / active hardware units + chronological rolling scroll!
+      const colEls = colsEl.querySelectorAll('.alert-unit-col[data-hw-unit]');
+      let rolledSig = '';
+      colEls.forEach((col) => {
+        const body = col.querySelector('.alert-col-body');
+        const cntEl = col.querySelector('[data-role="col-cnt"]');
+        const cards = col.querySelectorAll('.alert-item[data-hw-unit]');
+        const total = cards.length;
+        let visibleCount = 0;
+        let newlyRevealed = false;
+        let latestHitCard = null;
+        const unitKey = col.dataset.hwUnit;
+
+        cards.forEach((card) => {
+          const trigUs = Number(card.dataset.triggerUs || 0);
+          const shouldShow = !alertRollMode || trigUs <= t + 0.02;
+          const wasPending = card.classList.contains('is-pending');
+          card.classList.toggle('is-pending', !shouldShow);
+          if (shouldShow) {
+            visibleCount++;
+            if (wasPending) {
+              newlyRevealed = true;
+              card.classList.remove('just-rolled');
+              void card.offsetWidth;
+              card.classList.add('just-rolled');
             }
           }
-        } else if (activeUnits.has(unit)) {
-          if (!useHover || tLane === '' || Number(tLane) === hoveredTrackInfo.laneId || activeUnits.has(unit)) {
-            isHit = true;
-            hitUnits.add(unit);
-            if (hitHwTitles.length < 3 && card.dataset.alertTitle) hitHwTitles.push(card.dataset.alertTitle);
+
+          const unit = card.dataset.hwUnit;
+          const bs = card.dataset.breakStart;
+          const be = card.dataset.breakEnd;
+          const tLane = card.dataset.targetLane;
+          let isHit = false;
+          if (shouldShow) {
+            if (unit === 'PIPELINE') {
+              if (bs !== '' && be !== '') {
+                const s = Number(bs), e = Number(be);
+                const fillEl = card.querySelector('[data-role="break-fill"]');
+                const pillEl = card.querySelector('[data-role="break-pill"]');
+                if (t >= s && t <= e) {
+                  isHit = true;
+                  const prog = e > s ? Math.max(0, Math.min(100, ((t - s) / (e - s)) * 100)) : 100;
+                  if (fillEl) fillEl.style.width = prog.toFixed(1) + '%';
+                  if (pillEl) pillEl.textContent = `断连 ${prog.toFixed(0)}%`;
+                  hitBreaks.push(card.dataset.alertTitle || '流水断连');
+                  hitUnits.add('PIPELINE');
+                } else {
+                  if (fillEl) fillEl.style.width = t > e ? '100%' : '0%';
+                  if (pillEl) pillEl.textContent = '断连中';
+                }
+              }
+            } else if (activeUnits.has(unit)) {
+              if (!useHover || tLane === '' || Number(tLane) === hoveredTrackInfo.laneId || activeUnits.has(unit)) {
+                isHit = true;
+                hitUnits.add(unit);
+                if (hitHwTitles.length < 3 && card.dataset.alertTitle) hitHwTitles.push(card.dataset.alertTitle);
+              }
+            }
+          }
+          card.classList.toggle('is-live-hit', isHit);
+          if (isHit) latestHitCard = card;
+        });
+
+        const wasColHidden = col.hidden;
+        const shouldHideCol = visibleCount === 0;
+        col.hidden = shouldHideCol;
+        if (wasColHidden && !shouldHideCol) {
+          col.classList.remove('col-entering');
+          void col.offsetWidth;
+          col.classList.add('col-entering');
+        }
+        col.classList.toggle('is-live', visibleCount > 0 && hitUnits.has(unitKey));
+        if (cntEl) {
+          const txt = alertRollMode ? String(visibleCount) : String(total);
+          if (cntEl.textContent !== txt) cntEl.textContent = txt;
+        }
+        rolledSig += `${visibleCount},`;
+
+        // Smooth auto-scroll inside the column when new alert rolls in or playhead sweeps through items (pause if hovered)
+        if (body && !body.matches(':hover')) {
+          if (newlyRevealed) {
+            body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+          } else if (state.playing && body.scrollHeight > body.clientHeight + 8) {
+            if (latestHitCard) {
+              const targetTop = Math.max(0, latestHitCard.offsetTop - body.offsetTop - 10);
+              if (Math.abs(body.scrollTop - targetTop) > 16) {
+                body.scrollTo({ top: targetTop, behavior: 'smooth' });
+              }
+            } else if (alertRollMode && visibleCount > 1) {
+              const ratio = Math.max(0, Math.min(1, t / Math.max(0.001, state.totalSpan)));
+              body.scrollTop = ratio * (body.scrollHeight - body.clientHeight);
+            }
           }
         }
-        cardStates.push({ card, isHit });
       });
 
-      const key = `${useHover ? 'H' : 'P'}|${[...hitUnits].sort().join(',')}|${hitBreaks.join(',')}|${hitHwTitles.join(',')}|${activeOps.join(',')}`;
+      const key = `${useHover ? 'H' : 'P'}|${rolledSig}|${[...hitUnits].sort().join(',')}|${hitBreaks.join(',')}|${hitHwTitles.join(',')}|${activeOps.join(',')}`;
       if (key === lastLiveAlertKey) return;
       lastLiveAlertKey = key;
-
-      colsEl.querySelectorAll('.alert-unit-col[data-hw-unit]').forEach((col) => {
-        col.classList.toggle('is-live', hitUnits.has(col.dataset.hwUnit));
-      });
-      const scrolledCols = new Set();
-      for (const { card, isHit } of cardStates) {
-        card.classList.toggle('is-live-hit', isHit);
-        if (isHit) {
-          const body = card.closest('.alert-col-body');
-          if (body && !scrolledCols.has(body) && body.scrollHeight > body.clientHeight + 4) {
-            scrolledCols.add(body);
-            const targetTop = Math.max(0, card.offsetTop - body.offsetTop - 8);
-            if (Math.abs(body.scrollTop - targetTop) > 12) body.scrollTop = targetTop;
-          }
-        }
-      }
 
       const dotEl = document.getElementById('alertLiveDot');
       const hitsEl = document.getElementById('alertLiveHits');
@@ -1354,7 +1482,7 @@
         } else if (hitHwTitles.length) {
           hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; <b class="hw-hit">命中告警: ${escHtml(hitHwTitles.join(' · '))}</b>`;
         } else {
-          hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; 当前时刻关联单元无触发告警`;
+          hitsEl.innerHTML = `${opStr} &nbsp;→&nbsp; 随时间轴滚动追踪中`;
         }
       }
     }
@@ -1731,6 +1859,17 @@
           renderOverview();
         };
       });
+
+      const rollBtn = document.getElementById('alertRollToggleBtn');
+      if (rollBtn) {
+        rollBtn.onclick = () => {
+          alertRollMode = !alertRollMode;
+          rollBtn.classList.toggle('active', alertRollMode);
+          rollBtn.textContent = alertRollMode ? '实时滚动：开' : '实时滚动：关';
+          lastLiveAlertKey = '';
+          renderFrame();
+        };
+      }
 
       const copyAgentText = () => {
         const txt = lastAgentReportText || '';

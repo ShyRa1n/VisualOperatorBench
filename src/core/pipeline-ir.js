@@ -778,7 +778,7 @@
       }
     }
     breaks.sort((a, b) => b.gapUs - a.gapUs);
-    return breaks.slice(0, 3);
+    return breaks.slice(0, 6).sort((a, b) => a.startUs - b.startUs);
   }
 
   /**
@@ -1171,6 +1171,43 @@
         suggestion: '拆解尾波大 Tile（如 Split-K / 尾块均摊）。',
         targetCore: cid
       });
+    }
+
+    // Assign realistic chronological trigger timestamps (triggerUs) so alerts roll smoothly with the timeline
+    const laneTimes = (laneIds) => {
+      const ts = [];
+      for (const lid of laneIds) {
+        for (const e of (coreAnalysis.byLane[lid] || [])) ts.push(e.startUs);
+      }
+      ts.sort((a, b) => a - b);
+      return ts;
+    };
+    const pickTs = (ts, frac, fallback) => {
+      if (!ts.length) return fallback;
+      const idx = Math.min(ts.length - 1, Math.max(0, Math.floor(ts.length * frac)));
+      return ts[idx];
+    };
+    const ubTs = laneTimes([6, 7, 8, 10, 11, 12]);
+    const mteTs = laneTimes([0, 1, 6, 8, 10, 12]);
+    const scaTs = laneTimes([5, 9, 13]);
+    const cubeTs = laneTimes([1, 2]);
+    const vecTs = laneTimes([7, 11]);
+    const unitRank = { UB: 0, MTE: 0, SCALAR: 0, CUBE: 0, VECTOR: 0, PIPELINE: 0 };
+
+    for (const a of alerts) {
+      if (a.breakStartUs != null) {
+        a.triggerUs = a.breakStartUs;
+      } else {
+        const rank = unitRank[a.hwUnit] || 0;
+        unitRank[a.hwUnit] = rank + 1;
+        const frac = Math.min(0.85, 0.12 + rank * 0.28);
+        if (a.hwUnit === 'UB') a.triggerUs = pickTs(ubTs, frac, spanUs * frac);
+        else if (a.hwUnit === 'MTE') a.triggerUs = pickTs(mteTs, frac, spanUs * frac);
+        else if (a.hwUnit === 'SCALAR') a.triggerUs = pickTs(scaTs, frac, spanUs * frac);
+        else if (a.hwUnit === 'CUBE') a.triggerUs = pickTs(cubeTs, frac, spanUs * frac);
+        else if (a.hwUnit === 'VECTOR') a.triggerUs = pickTs(vecTs, frac, spanUs * frac);
+        else a.triggerUs = spanUs * Math.min(0.92, 0.30 + rank * 0.16);
+      }
     }
 
     return alerts;
