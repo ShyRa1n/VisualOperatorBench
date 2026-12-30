@@ -11,6 +11,7 @@ This PR includes the VisualOperatorBench workbench integration source and the re
 | VisualOperatorBench occurrence mapper | `scripts/build_matmul_rsi_mapping.py` |
 | Mapping and round data | `data/matmul-rsi.json` |
 | Per-round retained source snapshots | `data/matmul-rsi-source/manifest.json` |
+| Per-round retained performance CSVs | `data/matmul-rsi-performance/manifest.json` |
 | PipeTimeline and InstrTimeline artifacts | `data/matmul-rsi-instr/manifest.json` |
 | Source and attribution rules | `docs/rsi-shape-provenance.md`, `docs/rsi-shape-mapping.md` |
 | InstrTimeline trace parser | `scripts/parse_matmul_instrtimeline.py` |

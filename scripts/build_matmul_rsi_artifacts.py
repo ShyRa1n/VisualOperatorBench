@@ -122,6 +122,40 @@ def main() -> None:
         json.dumps(instr_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
 
+    performance_root = ROOT / "data" / "matmul-rsi-performance"
+    performance_groups = {
+        "round-01-05": {"version": "01.06.b_panel_l2_bypass", "rounds": [1, 2, 3, 4, 5],
+                        "files": ["01.06.b_panel_l2_bypass.csv"]},
+        "round-06-07": {"version": "06.06.dense_overlap", "rounds": [6, 7],
+                        "files": ["06.06.dense_overlap.csv", "06.06.dense_overlap.l1.csv", "06.06.dense_overlap.l2.csv"]},
+        "round-08-09": {"version": "08.03.nz_stream_order", "rounds": [8, 9],
+                        "files": ["08.03.nz_stream_order.csv", "08.03.nz_stream_order.l1.csv", "08.03.nz_stream_order.l2.csv"]},
+        "round-10-11": {"version": "10.01.tail_stream", "rounds": [10, 11],
+                        "files": ["10.01.tail_stream.csv", "10.01.tail_stream.l1.csv", "10.01.tail_stream.l2.csv"]},
+    }
+    performance_rounds = []
+    for group_name, group in performance_groups.items():
+        directory = performance_root / group_name
+        group_files = files_for(directory)
+        for round_number in group["rounds"]:
+            performance_rounds.append({
+                "round": round_number,
+                "status": "retained" if round_number in {1, 6, 8, 10} else "reused",
+                "version": group["version"],
+                "path": directory.relative_to(ROOT).as_posix() + "/",
+                "files": group_files,
+                "timing_scope": "paired performance CSV from the retained candidate comparison",
+            })
+    performance_manifest = {
+        "schema_version": 1,
+        "description": "Complete retained-version performance CSVs for each completed RSI round.",
+        "rounds": sorted(performance_rounds, key=lambda item: item["round"]),
+        "scope": "These are the best retained implementation datasets. Rejected candidate CSVs are outside this manifest.",
+    }
+    (performance_root / "manifest.json").write_text(
+        json.dumps(performance_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
 
 if __name__ == "__main__":
     main()

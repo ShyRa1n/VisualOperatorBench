@@ -1782,7 +1782,7 @@
       if (!q) return true;
       return [r.model, r.version, r.shape, r.kernel, r.sourceLabel, r.operator,
         r.sourceRecordId, r.localShapeId, r.mappingStatus, r.sourceSnapshot,
-        r.instructionEvidence, r.instructionStatus].join(' ').toLowerCase().includes(q);
+        r.instructionEvidence, r.instructionStatus, r.performanceData].join(' ').toLowerCase().includes(q);
     });
     const { col, dir } = state.drawerSort;
     rows.sort((a, b) => {
@@ -1820,6 +1820,7 @@
         <td class="mono" style="color:var(--wb-muted);max-width:220px;overflow:hidden;text-overflow:ellipsis">${escHtml(r.kernel)}</td>
         <td>${r.sourceSnapshot ? '<a href="' + escHtml(r.sourceSnapshot) + '" target="_blank" rel="noopener">源码快照</a>' : '—'}</td>
         <td>${r.instructionEvidence ? '<a href="' + escHtml(r.instructionEvidence) + '" target="_blank" rel="noopener">' + escHtml(r.instructionStatus || '证据') + '</a>' : escHtml(r.instructionStatus || '—')}</td>
+        <td>${r.performanceData ? '<a href="' + escHtml(r.performanceData) + '" target="_blank" rel="noopener">逐轮 CSV</a>' : '—'}</td>
       </tr>`;
     }).join('');
   }
@@ -2440,17 +2441,20 @@
   async function loadSiteMatmulSnapshot() {
     if (location.protocol === 'file:') return;
     try {
-      const [response, sourceResponse, instrResponse] = await Promise.all([
+      const [response, sourceResponse, instrResponse, performanceResponse] = await Promise.all([
         fetch('data/matmul-rsi.json', { cache: 'no-cache' }),
         fetch('data/matmul-rsi-source/manifest.json', { cache: 'no-cache' }),
-        fetch('data/matmul-rsi-instr/manifest.json', { cache: 'no-cache' })
+        fetch('data/matmul-rsi-instr/manifest.json', { cache: 'no-cache' }),
+        fetch('data/matmul-rsi-performance/manifest.json', { cache: 'no-cache' })
       ]);
       if (!response.ok) return;
       const data = await response.json();
       const sourceManifest = sourceResponse.ok ? await sourceResponse.json() : { rounds: [] };
       const instrManifest = instrResponse.ok ? await instrResponse.json() : { rounds: [] };
+      const performanceManifest = performanceResponse.ok ? await performanceResponse.json() : { rounds: [] };
       const sourceByRound = new Map((sourceManifest.rounds || []).map(x => [x.round, x]));
       const instrByRound = new Map((instrManifest.rounds || []).map(x => [x.round, x]));
+      const performanceByRound = new Map((performanceManifest.rounds || []).map(x => [x.round, x]));
       const rows = [];
       for (const scene of (data.linear_scene_summary || [])) {
         rows.push({
@@ -2482,6 +2486,7 @@
       for (const item of (data.optimization_rounds || [])) {
         const source = sourceByRound.get(item.round);
         const instr = instrByRound.get(item.round);
+        const performance = performanceByRound.get(item.round);
         rows.push({
           source: 'rsi-matmul', sourceLabel: 'RSI MatMulV3', group: 'MatMulV3 RSI', model: 'MatMulV3',
           operator: 'Best source snapshot', version: `Round ${item.round} · ${item.version}`,
@@ -2494,6 +2499,7 @@
           sourceSnapshot: source && source.path ? source.path : null,
           instructionEvidence: instr && instr.path ? instr.path : null,
           instructionStatus: instr ? instr.status : 'unmeasured',
+          performanceData: performance && performance.path ? performance.path : null,
           status: item.decision === 'in_progress' ? 'pending' : 'measured', mappingStatus: 'round_artifact'
         });
       }
@@ -2514,7 +2520,8 @@
           sourceRecordId: item.source_record_id, localShapeId: item.local_shape_id,
           mappingStatus: item.mapping_status, status: 'measured',
           sourceSnapshot: 'data/matmul-rsi-source/round-10-11/10.01.tail_stream/',
-          instructionStatus: 'unmeasured'
+          instructionStatus: 'unmeasured',
+          performanceData: 'data/matmul-rsi-performance/round-10-11/'
         });
       }
       if (!rows.length) return;

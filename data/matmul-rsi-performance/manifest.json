@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "description": "Complete retained-version performance CSVs for each completed RSI round.",
+  "rounds": [
+    {
+      "round": 1,
+      "status": "retained",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-performance/round-01-05/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-01-05/01.06.b_panel_l2_bypass.csv",
+          "sha256": "ed9345997738dc9d863e154cafe3a135b6014f9baa2e2d016d2e816951f453aa",
+          "bytes": 956399
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 2,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-performance/round-01-05/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-01-05/01.06.b_panel_l2_bypass.csv",
+          "sha256": "ed9345997738dc9d863e154cafe3a135b6014f9baa2e2d016d2e816951f453aa",
+          "bytes": 956399
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 3,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-performance/round-01-05/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-01-05/01.06.b_panel_l2_bypass.csv",
+          "sha256": "ed9345997738dc9d863e154cafe3a135b6014f9baa2e2d016d2e816951f453aa",
+          "bytes": 956399
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 4,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-performance/round-01-05/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-01-05/01.06.b_panel_l2_bypass.csv",
+          "sha256": "ed9345997738dc9d863e154cafe3a135b6014f9baa2e2d016d2e816951f453aa",
+          "bytes": 956399
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 5,
+      "status": "reused",
+      "version": "01.06.b_panel_l2_bypass",
+      "path": "data/matmul-rsi-performance/round-01-05/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-01-05/01.06.b_panel_l2_bypass.csv",
+          "sha256": "ed9345997738dc9d863e154cafe3a135b6014f9baa2e2d016d2e816951f453aa",
+          "bytes": 956399
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 6,
+      "status": "retained",
+      "version": "06.06.dense_overlap",
+      "path": "data/matmul-rsi-performance/round-06-07/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-06-07/06.06.dense_overlap.csv",
+          "sha256": "4ca59c0b46a531586f00935af88e19216e84ed1f103bb4ff329f3b5d9c1561a0",
+          "bytes": 3177
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-06-07/06.06.dense_overlap.l1.csv",
+          "sha256": "b29b9dc42daf6389c5f9dee4172b0009d2310cf8ecee1bd375cfe218d476bb8e",
+          "bytes": 32344
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-06-07/06.06.dense_overlap.l2.csv",
+          "sha256": "9897a8fa0191eaba2fe9d4ab1329e14fe91f802cbe603164abcd854793027bfb",
+          "bytes": 2381627
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 7,
+      "status": "reused",
+      "version": "06.06.dense_overlap",
+      "path": "data/matmul-rsi-performance/round-06-07/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-06-07/06.06.dense_overlap.csv",
+          "sha256": "4ca59c0b46a531586f00935af88e19216e84ed1f103bb4ff329f3b5d9c1561a0",
+          "bytes": 3177
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-06-07/06.06.dense_overlap.l1.csv",
+          "sha256": "b29b9dc42daf6389c5f9dee4172b0009d2310cf8ecee1bd375cfe218d476bb8e",
+          "bytes": 32344
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-06-07/06.06.dense_overlap.l2.csv",
+          "sha256": "9897a8fa0191eaba2fe9d4ab1329e14fe91f802cbe603164abcd854793027bfb",
+          "bytes": 2381627
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 8,
+      "status": "retained",
+      "version": "08.03.nz_stream_order",
+      "path": "data/matmul-rsi-performance/round-08-09/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-08-09/08.03.nz_stream_order.csv",
+          "sha256": "7502228bab1e75127b575c030f19e103ad2515f816158229a24e5f364641c6c4",
+          "bytes": 70631
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-08-09/08.03.nz_stream_order.l1.csv",
+          "sha256": "bd4feb3c3d432a46472308027c8ed85ff54a01e7b41beb82158b6a158ddb6d7b",
+          "bytes": 110026
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-08-09/08.03.nz_stream_order.l2.csv",
+          "sha256": "dfda7c0e31041a1a092b0f2ad98cb9049a340d7e69e1b74069a04882158483b8",
+          "bytes": 1427452
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 9,
+      "status": "reused",
+      "version": "08.03.nz_stream_order",
+      "path": "data/matmul-rsi-performance/round-08-09/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-08-09/08.03.nz_stream_order.csv",
+          "sha256": "7502228bab1e75127b575c030f19e103ad2515f816158229a24e5f364641c6c4",
+          "bytes": 70631
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-08-09/08.03.nz_stream_order.l1.csv",
+          "sha256": "bd4feb3c3d432a46472308027c8ed85ff54a01e7b41beb82158b6a158ddb6d7b",
+          "bytes": 110026
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-08-09/08.03.nz_stream_order.l2.csv",
+          "sha256": "dfda7c0e31041a1a092b0f2ad98cb9049a340d7e69e1b74069a04882158483b8",
+          "bytes": 1427452
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 10,
+      "status": "retained",
+      "version": "10.01.tail_stream",
+      "path": "data/matmul-rsi-performance/round-10-11/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-10-11/10.01.tail_stream.csv",
+          "sha256": "6dea2d39ef87d8edc465b29397b611de7dbe11e205be977913ffe7142b232bd9",
+          "bytes": 11968
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-10-11/10.01.tail_stream.l1.csv",
+          "sha256": "0b9fd2033f1fc7b267a7f2d044766d81b6cb8b762f408855d1d6e4c29d612e5d",
+          "bytes": 53581
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-10-11/10.01.tail_stream.l2.csv",
+          "sha256": "fcd7f766a5abd2f7f105009374a775f0da49a37f2b4107e513473441fefa0a6f",
+          "bytes": 1403353
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    },
+    {
+      "round": 11,
+      "status": "reused",
+      "version": "10.01.tail_stream",
+      "path": "data/matmul-rsi-performance/round-10-11/",
+      "files": [
+        {
+          "path": "data/matmul-rsi-performance/round-10-11/10.01.tail_stream.csv",
+          "sha256": "6dea2d39ef87d8edc465b29397b611de7dbe11e205be977913ffe7142b232bd9",
+          "bytes": 11968
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-10-11/10.01.tail_stream.l1.csv",
+          "sha256": "0b9fd2033f1fc7b267a7f2d044766d81b6cb8b762f408855d1d6e4c29d612e5d",
+          "bytes": 53581
+        },
+        {
+          "path": "data/matmul-rsi-performance/round-10-11/10.01.tail_stream.l2.csv",
+          "sha256": "fcd7f766a5abd2f7f105009374a775f0da49a37f2b4107e513473441fefa0a6f",
+          "bytes": 1403353
+        }
+      ],
+      "timing_scope": "paired performance CSV from the retained candidate comparison"
+    }
+  ],
+  "scope": "These are the best retained implementation datasets. Rejected candidate CSVs are outside this manifest."
+}
